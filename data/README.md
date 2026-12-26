@@ -38,3 +38,4 @@
 | `exp46.json` | Packets demodulated on the chip: counts for each case |
 | `exp47.json`, `exp48.json`, `exp49.json` | Packet error rate, packets sent by the chip, captures started by the AGC |
 | `exp50.json` | Spectrum of packets and tones: strongest lines in MHz from the channel, and level |
+| `exp51_old.json`, `exp51_new.json`, `exp51_new2.json`, `exp51_levels.json` | Selectivity before and after the filter; levels with the new receiver |

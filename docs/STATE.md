@@ -48,8 +48,10 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Spurious signals of the sigma-delta transmitter (`exp50`)
 
+- Selectivity of the packet receiver (`exp51`): better at 40, 120, 200 kHz, still folds at multiples of 80 kHz
+
 ## Queue
-1. Selectivity of the correlator receiver: folding at multiples of the sample rate
+1. Shorter blind time of the estimator: can it restart without the read, or run on while the accumulators are read? This limits selectivity (`exp51`)
 2. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
 3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 

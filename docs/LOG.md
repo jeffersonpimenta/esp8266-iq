@@ -396,3 +396,26 @@ The other 20 triggers, and all triggers without pulses, were probably other sign
 | Strongest line of the sigma-delta | none | -35.8 dB, 0.77 MHz from the carrier | -34.2 dB, 0.26 MHz from the carrier |
 
 Attenuation field 48. At field 80 the LO leak is 11 dB worse relative to the signal and the other lines stay the same. The plain tone also shows weaker lines 0.67 MHz on either side (-45 dB).
+
+**Selectivity of the packet receiver (`exp51`), partly solved.** The first receiver integrated 22 us every 25 us, so signals at every multiple of 40 kHz folded onto the channel. The new one
+integrates 11.1 us every 12.5 us (80 kSa/s), filters with 8 taps and uses every second result. The folding should then remain at multiples of 80 kHz only. 27 packets fit in each run of 2.4 s; good packets:
+
+| Packets sent off the channel (should be 0) | 0 kHz (wanted) | 20 | 40 | 80 | 120 | 160 | 200 | 400 |
+|---|---|---|---|---|---|---|---|---|
+| Before | 27 | 0 | 27 | 27 | 26 | 26 | 25 | 5 |
+| After, two runs | 27, 27 | 0, 0 | 0, 0 | 24, 27 | 0, 0 | 26, 27 | 0, 0 | 19, 27 |
+
+| Packets on the channel plus a stronger carrier (should be 27) | 40 kHz, +15 dB | 80 kHz, +15 dB | 160 kHz, +15 dB | 250 kHz, +15 dB | 250 kHz, +25 dB |
+|---|---|---|---|---|---|
+| Before | 16 | 27 | 27 | 27 | 1 |
+| After, two runs | 27, 26 | 8, 9 | 12, 14 | 27, 27 | 0, 0 |
+
+With a carrier as strong as the packets (+0 dB) nothing was lost at 40, 80 and 160 kHz, before and after. So the change is a trade: 40, 120 and 200 kHz are now rejected, a strong carrier at 80 or 160 kHz
+hurts more than before. The sensitivity is about the same (`exp51_levels.json`: 44, 44, 44, 40 and 33 good packets at VGA 38, 25, 15, 5 and 0 dB; before: 44, 44, 44, 43 and 33).
+The packet error rates of `exp47` were measured with the old receiver.
+
+*Why it does not go further.* Reading and restarting the estimator takes about 200 CPU cycles, during which it is blind. Integration lengths up to 450 samples (1800 of 2000 cycles) keep up; 460 does not.
+Without this gap the zeros of the integrator would fall exactly on the folding frequencies. With it, the theoretical rejection there is only about 19 dB.
+
+*Failed on the way.* 160 kSa/s with 12 taps: nearly every sample late, no packets, with integrations of 235 and of 225 samples. Also, after printing a packet the loop needed hundreds of samples to get back on time;
+it now starts a new time grid.
