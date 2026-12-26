@@ -91,3 +91,7 @@ That is absence of evidence, not proof that they do not exist.
 - `0x60009800` [HW]: bit 0 valid; bits 15:8 carrier offset of the last frame, signed, 107/64 kHz per step (transmitter minus ESP8266), checked with the HackRF to about 2 kHz (`exp85`); bits 28:16 read by `phy_get_bb_evm`, meaning open.
 - `0x60000d48` bit 0 [HW]: a pulse stops reception until a reset (`exp84`).
 - `0x60000594`, `0x60000598`, `0x6000059c`: changed by `tx_cont_en`; no effect on a tone (`exp83`).
+
+## Useful hidden functions of libphy
+- `set_rf_freq_offset(1, MHz, offset)` [HW]: free tuning, 1/1024 MHz per step, receive and transmit (`exp87`).
+- `meas_tone_pwr_db(attenuation)` [HW]: sends a tone and returns the detector reading, about 1/8 dB per unit at low power (`exp86`). Needs the transmit path on (see `host/tx.py`).

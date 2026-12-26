@@ -63,9 +63,10 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Sensitivity limit (`exp78`): half of the packets lost between -12 and -18 dB, same for three gain words
 - Short drops (`exp79` to `exp81`): Wi-Fi of the access point on channel 3, seen through gain changes with a common clock
 - Hidden functions, first pass (`exp82` to `exp85`): carrier offset per frame at `0x60009800`; never call `phy_get_bb_evm`, it stops reception
+- Free tuning and the tone power meter (`exp86`, `exp87`)
 
 ## Queue
-1. Hidden factory functions, second pass: temperature, loopback, predistortion memory, tone power meter, frequency offset (list at the end of `docs/LOG.md`)
+1. Hidden factory functions, third pass: ROM loopback gain (transmit into the own receiver), predistortion memory, `tx_cont_en` with MAC packets, temperature
 2. With the user: a second board (the user has none for now)
 3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 

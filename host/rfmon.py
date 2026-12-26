@@ -64,6 +64,9 @@ class Mon:
     def fixed_gain(self, ch=6, g=0xff):
         """PBUS debug mode; costs about 30 dB of SNR, prefer hold_gain()"""
         self.cmd("ch", ch); self.call(0x4000737c); self.call(0x4000754c, g)
+    def tune(self, mhz, off=0):
+        """any centre frequency: mhz plus off/1024 MHz. Set a channel first. Transmit only where you are allowed to"""
+        self.call("set_rf_freq_offset", 1, mhz, off); time.sleep(.01)
     def ping(self): return self.cmd("p")
     def rd(self, a, n=1):
         v = [int(x, 16) for x in self.cmd("r", hex(a), n).split()[1:]]

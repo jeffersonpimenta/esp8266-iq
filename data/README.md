@@ -52,3 +52,4 @@
 | `exp78.json` | Sensitivity limit of the packet receiver with the fixed table |
 | `exp79.json` | Gain changes seen in the DC offset, without a transmitter |
 | `exp82.json` to `exp85.json` | Hidden PHY functions: read-out, continuous transmit, loss of reception, check of the carrier offset |
+| `exp86.json`, `exp87.json` | Tone power meter and temperature functions; free tuning |

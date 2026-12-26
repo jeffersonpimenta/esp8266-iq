@@ -603,3 +603,18 @@ by address; `host/linked.py` shows a linked function with its register addresses
 - `app_test_code` is empty (it only returns). `get_chip_version` returned 2.
 
 Not tried yet: `test_tout`, `tsen_meas` and `rom_abs_temp` (temperature), `dpd_mem_write` (predistortion memory), `meas_tone_pwr_db`, `rom_set_loopback_gain`, `set_rf_freq_offset`, `set_rx_gain_testchip_50`.
+
+**Hidden functions, second pass (`exp86`, `exp87`).**
+
+- *Free tuning.* `set_rf_freq_offset(crystal, MHz, offset)` sets the synthesizer to any frequency; crystal is 1 for 26 MHz, the unit of offset is 1/1024 MHz. Receive: a fixed carrier moved by -905 Hz for one step, -97.6 kHz for 100 and
+  -488.3 kHz for 500 (977 Hz per step expected), and it came back to within 44 Hz. Eleven frequencies between 2402 and 2481 MHz, most of them not Wi-Fi channels, gave the carrier where it should be. Transmit: four settings, all within 0.4 kHz of
+  the usual -50 kHz of this board. `Mon.tune()` does this. Nothing was sent or tested outside 2400 to 2483 MHz.
+- *A power meter for the chip's own tone.* `meas_tone_pwr_db(attenuation)` sends a tone and returns a reading from a detector. Attenuation is in steps of 0.25 dB:
+
+  | Attenuation | 0 | 20 | 40 | 60 | 80 | 100 | 120 |
+  |---|---|---|---|---|---|---|---|
+  | Reading | 182 | 180 | 158 | 139 | 105 | 65 | 27 |
+
+  Below 80 the curve bends, as expected from a compressing amplifier. At the weak end 20 steps (5 dB) change the reading by 38 to 40, so one unit is about 1/8 dB there. Repeated readings differ by 1 to 3 units. The zero of the scale is not known.
+- *No effect:* `chip_v6_set_chan_offset(11, offset)` did not move the carrier. Its code only retunes when a flag in the init data allows it.
+- *Temperature:* `tsen_meas` returned 0 three times. The eight detector words after it differ by up to 60 units between runs; no temperature was derived.
