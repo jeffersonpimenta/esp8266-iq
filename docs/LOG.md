@@ -477,3 +477,28 @@ moves the border between two samples, so there are no unfinished integrations an
 - Phase steps above 20 degrees at 36.7 kSa/s: 341 and 265 in 734,956 samples (0.04 to 0.05 %), against 0.07 % in `exp43`. At 20 kSa/s: 25 in 160,000 and 81 in 120,000, against 54 in 60,000 in `exp41`. They come in
   about 10 groups in 6 to 8 s, so they are bursts and not single bad samples. Wi-Fi traffic remains the likely cause; this was not shown.
 - The QPSK test of `exp39` again gives no wrong symbol in 24,000, EVM 7.9 %.
+
+**Why single captures fail (`exp57` to `exp59`): Wi-Fi beacons, shown.** Question left open in `exp55` and `exp56`.
+
+1. *What a failure looks like (`exp57`).* 90 captures of known QAM on channel 6. The ideal signal was fitted and subtracted in blocks of 25 us. 11 captures had bad blocks. In every bad block the residual was high; no block had a
+   changed signal with a normal residual. So something is added: the HackRF does not drop out, and the gain of the ESP8266 does not jump. With the HackRF off, 8 of 90 captures showed activity. The bad captures
+   came in steps of 6, about 0.72 s or 7 beacon intervals.
+2. *A frame log.* The new firmware command `o` lists the time, airtime, level and type of received Wi-Fi frames, without addresses. A strong access point on channel 3, 15 MHz below channel 6, sends two beacons of
+   2.9 and 3.4 ms every 102.4 ms.
+3. *Prediction (`exp58`).* The beacon times were learned on channel 3 before and after 170 captures on channel 6, with a timing error of 9 us (median). Then the bad blocks were predicted from the clock alone:
+
+   | | Blocks predicted | of these bad |
+   |---|---|---|
+   | Beacon times | 269 | 269 (100 %) |
+   | Beacon times shifted by 17, 33, 51, 71, 87 ms | 322 to 421 | 0 to 8 (0 to 2.5 %) |
+
+   The beacons explain 269 of 320 bad blocks and 10 of 15 bad captures. The other five captures were probably other traffic; this was not checked.
+4. *Quiet channel (`exp59`).* No frame was heard on channel 11. There, 0 of 90 captures failed. Phase steps above 20 degrees in the stream, 146,991 samples each, two rounds:
+
+   | Channel | 3 | 6 | 11 | 13 |
+   |---|---|---|---|---|
+   | Phase steps | 4228, 4079 | 47, 52 | 0, 0 | 39, 20 |
+
+   Something not decoded as Wi-Fi disturbs channel 13.
+
+Consequence: choose the channel with `host/survey.py` before a measurement. The failed captures in earlier entries on channel 6 say nothing about the receiver.

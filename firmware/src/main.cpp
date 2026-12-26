@@ -16,6 +16,7 @@
 //   k ATT CENTER DEV LEN    send LEN bytes of the loaded buffer as a 2-FSK packet; frequencies in 78.125 kHz / 65536
 //   g ADDR N MS             like c, but starts when the AGC sees a signal; TIMEOUT after MS
 //   q N                     averaged I/Q burst from the estimator accumulators, 4 MSa/s, N up to 3270
+//   o                       log of Wi-Fi frames since the last call: "OK lines total capture_us now_us", then end_us airtime_us rssi type source
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -298,6 +299,33 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) cap_acc(uint32_t *p, uint32_
   return c;
 }
 
+// Log of received Wi-Fi frames, to explain interference: time, airtime, level, type. Addresses stay in RAM; the log shows a running
+// number for each beacon source only.
+struct Frame { uint32_t end_us; uint16_t air_us; int8_t rssi; uint8_t type, src; };
+static Frame flog[128];
+static volatile uint32_t nlog = 0;
+static uint32_t cap_us = 0;                                              // micros() at the start of the last capture
+static void on_frame(uint8_t *b, uint16_t len) {
+  static uint8_t known[32][6];
+  static uint8_t nknown = 0;
+  uint32_t w = b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24, w1 = b[4] | b[5] << 8 | b[6] << 16 | b[7] << 24;
+  uint32_t rate = w >> 8 & 15, ht = w >> 14 & 3, bytes = ht ? w1 >> 8 & 0xffff : w >> 16 & 0xfff;
+  static const uint16_t KBPS100[16] = {10, 20, 55, 110, 0, 20, 55, 110, 480, 240, 120, 60, 540, 360, 180, 90};
+  Frame &f = flog[nlog % 128];
+  f.end_us = micros();
+  f.rssi = (int8_t)b[0];
+  f.type = len > 12 ? b[12] : 0xff;                                      // first byte of the frame control field
+  f.src = 0xff;
+  f.air_us = ht ? 0 : rate < 8 ? 192 + bytes * 80 / (KBPS100[rate] ? KBPS100[rate] : 10) : 20 + bytes * 80 / KBPS100[rate];
+  if (len == 128 && f.type == 0x80) {
+    uint8_t i = 0;
+    while (i < nknown && memcmp(known[i], b + 12 + 16, 6)) i++;
+    if (i == nknown && nknown < 32) memcpy(known[nknown++], b + 12 + 16, 6);
+    f.src = i;
+  }
+  nlog++;
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -322,6 +350,7 @@ static void run(char *s) {
   } else if (!strcmp(cmd, "c")) {
     if (!a[1] || a[1] > MAXN) { Serial.println("ERR n"); return; }
     if (a[2]) a[1] &= ~7u;
+    cap_us = micros();
     uint32_t c = a[2] ? cap_fast(a[0], buf, a[1]) : cap_uniform(a[0], buf, a[1]);
     Serial.printf("BIN %u %u\n", a[1], c);
     Serial.write((uint8_t *)buf, a[1] * 4);
@@ -361,6 +390,14 @@ static void run(char *s) {
     if (!c) { Serial.println("ERR too long"); return; }
     Serial.printf("BIN %u %u\n", a[0], c);
     Serial.write((uint8_t *)buf, a[0] * 4);
+  } else if (!strcmp(cmd, "o")) {
+    uint32_t n1 = nlog, k = n1 > 128 ? 128 : n1;
+    Serial.printf("OK %u %u %u %u\n", k, n1, cap_us, micros());
+    for (uint32_t i = n1 - k; i < n1; i++) {
+      Frame f = flog[i % 128];
+      Serial.printf("%u %u %d %u %u\n", f.end_us, f.air_us, f.rssi, f.type, f.src);
+    }
+    nlog = 0;
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }
@@ -399,6 +436,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
   wifi_set_sleep_type(NONE_SLEEP_T);
+  wifi_set_promiscuous_rx_cb(on_frame);
   wifi_promiscuous_enable(1);   // keeps the receiver on without an AP
   wifi_set_channel(6);
   Serial.println("\nREADY");

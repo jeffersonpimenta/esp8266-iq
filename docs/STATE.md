@@ -56,10 +56,13 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Stream with live accumulator reads (`exp56`)
 
+- Failed captures and phase jumps are Wi-Fi beacons (`exp57` to `exp59`). Measure on a quiet channel: 11 was quiet on 2026-12-26 (`host/survey.py`)
+
 ## Queue
-1. Single captures sometimes fail completely (`exp55`) and the stream has short bursts of phase jumps (`exp56`): find out whether that is Wi-Fi traffic
-2. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
-3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. [running] Repeat the QAM comparison on channel 11 (`exp60`)
+2. Repeat the packet error rate and the sensitivity on channel 11
+3. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
+4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 
