@@ -572,3 +572,34 @@ and a poorer choice of the frozen gain are both possible.
 
 Half of the packets are lost between -12 and -18 dB. More baseband gain changes little, so noise from the front end or from outside sets the limit. The levels are relative to the HackRF at VGA 0 dB over the
 air; the power at the antenna is not known.
+
+**The short drops are Wi-Fi from channel 3 (`exp79` to `exp81`).** The HackRF cannot send the test carrier and listen at once. But the DC offset of the ESP8266 receiver scales with its gain, so a stream at 0 Hz shows gain
+changes without any transmitter (`exp79`; a rise as well as a fall is seen this way). That left the HackRF free to listen at the same time, one slice of the band after the other.
+
+- *Failed on the way.* `exp80` had no common clock and its alignment was meaningless: delays from 160 to 1400 ms. At 20 MSa/s the HackRF recording lost about 4 % of its samples. `exp81` logs the PC time of each USB block and
+  records at 8 MSa/s; most recordings were then complete, some in the second round lagged by up to 37 ms, with no visible effect on the result.
+- *Control.* On 2402, 2426 and 2480 MHz, 17 to 21 of 18 to 25 BLE bursts in the first two rounds coincide with a gain change, with 0.1 expected by chance.
+- *Result.* Short gain changes away from BLE events, compared with bursts in each MHz:
+
+  | Slice around | 2404 | 2411 | 2418 | 2425 | 2432 | 2439 | 2446 | 2453 to 2481 |
+  |---|---|---|---|---|---|---|---|---|
+  | Coincidences, round 2 | 30 of 58 | 56 of 68 | 53 of 68 | 37 of 87 | 56 of 64 | 33 of 39 | 4 of 122 | 0 |
+  | Expected by chance | 0.1 | 0.2 | 0.3 | 0.6 | 1.8 | 0.1 | 0.0 | below 0.5 |
+
+  The delay is -0.7 to -0.8 ms in all of them, the same as for the BLE bursts. The active range, about 2400 to 2442 MHz, is centred on 2422 MHz, the channel of the strong access point (channel 3). It may be a 40 MHz signal or a strong 20 MHz signal with its skirts. Not every short change has a
+  partner, so other sources remain possible.
+
+**Hidden factory functions, first pass (`exp82` to `exp85`).** The symbol tables of libphy (SDK 3.0.5) and of the ROM list many functions for calibration and test. `firmware/src/factory.cpp` links 27 of them, so that they can be called
+by address; `host/linked.py` shows a linked function with its register addresses.
+
+- *Carrier offset per frame, in hardware.* `phy_get_bb_freqoffset` reads `0x60009800`: bit 0 valid, bits 15:8 a signed code, scaled by 107/64 to kHz. Plain reads are enough. Beacons of the strong access point gave code 15 or 16
+  in most cases, mean 15.7: +26.3 kHz against the ESP8266. Check with the HackRF: the squared beacon has a line that puts the access point 21.2 kHz below the HackRF, and the ESP8266 is 49.5 kHz below it. That makes
+  +28.3 kHz (`exp85`). The unit of kHz and the sign are thus right; the difference of 2 kHz is about one step (1.7 kHz).
+- *EVM.* `phy_get_bb_evm` returns bits 28:16 of the same word. The values jump between about 100 and 2000 for the same source; their meaning is open.
+- *`phy_get_bb_evm` stops reception.* It pulses bit 0 of `0x60000d48`. After that no frame was received until a reset; the pulse alone does the same (`exp84`). Read the register directly instead.
+- *`tx_cont_en`* sets bits in `0x60000598` and `0x6000059c`, clears bits 21:20 of `0x60000594`, and changes one analog register. Alone it transmits nothing (first run of `exp83`). On top of our transmit path the
+  tone has the same level with and without it (-27.6 dBFS, `exp83`). It probably matters only for packets from the MAC, which was not tested.
+- *Mistake on the way.* The first runs of `exp82` wrote to `0x60009adc` instead of `0x600098dc` and blamed the wrong step for the loss of reception. `exp84` tested every step alone.
+- `app_test_code` is empty (it only returns). `get_chip_version` returned 2.
+
+Not tried yet: `test_tout`, `tsen_meas` and `rom_abs_temp` (temperature), `dpd_mem_write` (predistortion memory), `meas_tone_pwr_db`, `rom_set_loopback_gain`, `set_rf_freq_offset`, `set_rx_gain_testchip_50`.

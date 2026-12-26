@@ -17,6 +17,7 @@
 //   g ADDR N MS             like c, but starts when the AGC sees a signal; TIMEOUT after MS
 //   q N                     averaged I/Q burst from the estimator accumulators, 4 MSa/s, N up to 3270
 //   o                       log of Wi-Fi frames since the last call: "OK lines total capture_us now_us", then end_us airtime_us rssi type source
+//   f                       address of the table of hidden PHY functions
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -27,6 +28,7 @@
 #include <ESP8266WiFi.h>
 extern "C" {
 #include "user_interface.h"
+extern "C" const void *const factory_table[];                        // see factory.cpp
 }
 
 static const uint32_t MAXN = 7168;
@@ -396,6 +398,8 @@ static void run(char *s) {
     if (!c) { Serial.println("ERR too long"); return; }
     Serial.printf("BIN %u %u\n", a[0], c);
     Serial.write((uint8_t *)buf, a[0] * 4);
+  } else if (!strcmp(cmd, "f")) {
+    Serial.printf("OK %08x\n", (uint32_t)factory_table);
   } else if (!strcmp(cmd, "o")) {
     uint32_t n1 = nlog, k = n1 > 128 ? 128 : n1;
     Serial.printf("OK %u %u %u %u\n", k, n1, cap_us, micros());

@@ -42,6 +42,7 @@ The CPU can poll the live receiver samples at `0x60009830`:
 |---|---|
 | Sample rate | 5.71 MSa/s with uniform spacing, CPU at 160 MHz |
 | Burst length | 7168 samples (1.25 ms) at 10 bits, or 14,336 samples (2.51 ms) at 7 bits |
+| Carrier offset | The chip measures it for each Wi-Fi frame: `0x60009800`, 1.7 kHz per step |
 | Averaged bursts | 4 MSa/s complex, 0.82 ms, from the hardware correlator: about 5 dB better for weak signals, less aliasing (`Mon.avg_burst`) |
 | Passband | -3 dB near +/-9.7 MHz around the channel |
 | Tuning | Wi-Fi channels 1 to 13 |

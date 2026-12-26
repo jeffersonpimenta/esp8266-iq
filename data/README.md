@@ -50,3 +50,5 @@
 | `exp72.json` to `exp74.json` | Drops against gain; held gain and fixed gain table, with a carrier, packets and Wi-Fi beacons |
 | `exp75.jsonl`, `exp76.json`, `exp77.json` | Bit flips against the hold leak; packet loss with the fixed gain table, and against held gain |
 | `exp78.json` | Sensitivity limit of the packet receiver with the fixed table |
+| `exp79.json` | Gain changes seen in the DC offset, without a transmitter |
+| `exp82.json` to `exp85.json` | Hidden PHY functions: read-out, continuous transmit, loss of reception, check of the carrier offset |

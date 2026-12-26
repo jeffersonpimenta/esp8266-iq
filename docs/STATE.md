@@ -61,10 +61,12 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Loss of strong packets on channel 11 (`exp61` to `exp74`): amplitude drops; the long ones are Bluetooth LE bursts moving the "held" gain, gone with the fixed table
 - Packet loss with the fixed table (`exp76`, `exp77`): none in 396 from 0 to 20 dB. No single AGC bit closes the hold leak (`exp75`)
 - Sensitivity limit (`exp78`): half of the packets lost between -12 and -18 dB, same for three gain words
+- Short drops (`exp79` to `exp81`): Wi-Fi of the access point on channel 3, seen through gain changes with a common clock
+- Hidden functions, first pass (`exp82` to `exp85`): carrier offset per frame at `0x60009800`; never call `phy_get_bb_evm`, it stops reception
 
 ## Queue
-1. Source of the short drops (groups about 80 us apart, repeating after about 50 and 1000 ms)
-2. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
+1. Hidden factory functions, second pass: temperature, loopback, predistortion memory, tone power meter, frequency offset (list at the end of `docs/LOG.md`)
+2. With the user: a second board (the user has none for now)
 3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
