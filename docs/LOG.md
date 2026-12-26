@@ -469,3 +469,11 @@ QAM at 1 MBd from the HackRF, four captures of three periods for each case, both
 
 Errors are out of 3024 symbols. The high counts at VGA 15 dB and above come from single captures that failed (one of four in each case, EVM 13 % to above 100 %); the cause is not known, Wi-Fi traffic is likely. The medians are the
 fair comparison: for weak signals averaging gains about 5 dB. A first version without correction of the averaging droop (up to 3 dB inside this signal) was limited to 6.4 % (`exp55_droop.json`).
+
+**Stream with live reads (`exp56`).** The command `n` now takes differences of the running accumulators and restarts the estimator once every 128,000 CPU cycles at most. Its argument LEN is gone. A late read only
+moves the border between two samples, so there are no unfinished integrations any more.
+
+- The sample after a restart was 1.2 % too small at 20 kSa/s and 2.2 % at 36.7 kSa/s: 97 CPU cycles are missed. `Mon.stream` corrects this; the deviation is then below 0.1 %.
+- Phase steps above 20 degrees at 36.7 kSa/s: 341 and 265 in 734,956 samples (0.04 to 0.05 %), against 0.07 % in `exp43`. At 20 kSa/s: 25 in 160,000 and 81 in 120,000, against 54 in 60,000 in `exp41`. They come in
+  about 10 groups in 6 to 8 s, so they are bursts and not single bad samples. Wi-Fi traffic remains the likely cause; this was not shown.
+- The QPSK test of `exp39` again gives no wrong symbol in 24,000, EVM 7.9 %.

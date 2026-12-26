@@ -54,11 +54,12 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Averaged complex bursts (`exp54`, `exp55`, `Mon.avg_burst`)
 
+- Stream with live accumulator reads (`exp56`)
+
 ## Queue
-1. [running] Use live differences of the accumulators in the narrowband stream (`n`): no blind gap, fewer spoiled samples
-2. Single captures sometimes fail completely (`exp55`): find out whether that is Wi-Fi traffic
-3. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
-4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. Single captures sometimes fail completely (`exp55`) and the stream has short bursts of phase jumps (`exp56`): find out whether that is Wi-Fi traffic
+2. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
+3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

@@ -8,7 +8,7 @@
 //                           "BIN words cycles\n" + words*4 bytes
 //                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
 //   u ADDR N REPS           write the loaded buffer to ADDR without pacing, returns cycles per pass
-//   n LEN CYC COUNT SHIFT   narrowband stream from the I/Q estimator: COUNT x int16 I, Q, then "OK late"
+//   n CYC COUNT SHIFT       narrowband stream from the I/Q estimator: COUNT x int16 I, Q, then "OK late"
 //   b BAUD                  answer OK, then change the UART speed (a reset restores 921600)
 //   e N                     send N pseudo random bytes (xorshift32, seed 1) to check the link
 //   m BASE CYC COUNT        transmit stream: signed bytes from the UART move the frequency word of T1; "R" requests 512 bytes
@@ -96,30 +96,29 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) cap_half(uint32_t reg, uint1
   return c;
 }
 
-// Narrowband stream: the I/Q estimator mixes with tone generator T1 and integrates len samples of 40 MSa/s, every cyc cycles.
-// Sends count pairs of int16 (a+d, b-c) >> shift, then the numbers of late starts and unfinished integrations.
-static void stream(uint32_t len, uint32_t cyc, uint32_t count, uint32_t shift) {
+// Narrowband stream: the I/Q estimator mixes with tone generator T1; every cyc cycles the accumulators are read while they run.
+// Sends count pairs of int16, the differences of (a+d, b-c) >> shift, then the number of late reads.
+static void stream(uint32_t cyc, uint32_t count, uint32_t shift) {
   volatile uint32_t *ctl = (volatile uint32_t *)0x6000057c;
   volatile int32_t *acc = (volatile int32_t *)0x60000580;
-  const uint32_t idle = (*ctl & 0x7ffe0000u) | len << 2;  // bit 1 low clears the accumulators, bits 1:0 = 3 start
-  uint32_t late = 0, unfinished = 0, next = ccount() + cyc;
+  const uint32_t idle = (*ctl & 0x7ffe0000u) | 32767 << 2, every = 128000 / cyc;  // a run lasts 131068 cycles
+  uint32_t late = 0, left = every, next = ccount() + cyc;
+  int32_t pi = 0, pq = 0;
   *ctl = idle; *ctl = idle | 3;
   for (uint32_t i = 0; i < count; i++) {
     while ((int32_t)(ccount() - next) < 0) {}
     if (ccount() - next > cyc / 20) late++;
-    if (!(*ctl >> 31)) {              // started late: wait for the end instead of sending a partial sum
-      unfinished++;
-      for (uint32_t t0 = ccount(); !(*ctl >> 31) && ccount() - t0 < cyc;) {}
-    }
-    int32_t a = acc[0], b = acc[1], c = acc[2], d = acc[3];
-    *ctl = idle; *ctl = idle | 3;
+    int32_t ti = acc[0], tq = acc[1];
+    tq -= acc[2]; ti += acc[3];
+    int16_t v[2] = {(int16_t)((ti - pi) >> shift), (int16_t)((tq - pq) >> shift)};
+    pi = ti; pq = tq;
+    if (!--left) { *ctl = idle; *ctl = idle | 3; pi = pq = 0; left = every; }
     next += cyc;
-    int16_t v[2] = {(int16_t)((a + d) >> shift), (int16_t)((b - c) >> shift)};
     Serial.write((uint8_t *)v, 4);
     if (!(i & 255)) ESP.wdtFeed();
   }
   *ctl = idle;
-  Serial.printf("OK %u %u\n", late, unfinished);
+  Serial.printf("OK %u\n", late);
 }
 
 // Transmit stream: every cyc cycles one byte from the UART is added (signed) to the frequency field of base and written to T1.
@@ -330,8 +329,8 @@ static void run(char *s) {
     if (!a[1] || a[1] > MAXN || !a[2] || (uint64_t)a[1] * a[2] > 10000000) { Serial.println("ERR n"); return; }
     Serial.printf("OK %u\n", play_free(a[0], buf, a[1], a[2]));
   } else if (!strcmp(cmd, "n")) {
-    if (!a[0] || a[0] > 32767 || a[1] < a[0] * 4 + 400 || a[3] > 31) { Serial.println("ERR range"); return; }
-    stream(a[0], a[1], a[2], a[3]);
+    if (a[0] < 1000 || a[0] > 64000 || a[2] > 31) { Serial.println("ERR range"); return; }
+    stream(a[0], a[1], a[2]);
   } else if (!strcmp(cmd, "b")) {
     if (a[0] < 9600 || a[0] > 4000000) { Serial.println("ERR range"); return; }
     Serial.println("OK"); Serial.flush(); delay(5);

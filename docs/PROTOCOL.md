@@ -12,7 +12,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `s ADDR WORDS READS` | AND and OR of repeated reads | `OK` and `and:or` for each word |
 | `c ADDR N MODE` | Read ADDR N times with interrupts off. Mode 0 is uniform, mode 1 is unrolled and faster | `BIN words cycles`, then the words, little endian |
 | `u ADDR N REPS` | Write the loaded buffer to ADDR without pacing. N x REPS up to 10,000,000 | `OK cycles` for the last pass |
-| `n LEN CYC COUNT SHIFT` | Continuous narrowband stream: integrate LEN samples of 40 MSa/s every CYC CPU cycles, COUNT times. Set `T1` first | COUNT x int16 I, Q, then `OK late unfinished` |
+| `n CYC COUNT SHIFT` | Continuous narrowband stream: read the running estimator every CYC CPU cycles (1000 to 64000), COUNT times. Set `T1` first | COUNT x int16 I, Q, then `OK late` |
 | `b BAUD` | Change the UART speed after the answer. A reset restores 921600 | `OK` |
 | `e N` | Link test: N bytes of xorshift32, seed 1 | the bytes |
 | `m BASE CYC COUNT` | Transmit stream, 10 s at most: every CYC cycles one signed byte from the UART is added to the frequency field of BASE and written to `T1` | `R` for each 512 bytes wanted, then a line `OK underruns` |

@@ -66,7 +66,7 @@ no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 
 - **Aliasing.** The passband is wider than the sample rate, so signals beyond +/-2.86 MHz fold into the spectrum.
 - **Wideband reception is in bursts.** Interrupts are off during a capture, and the samples then go out over the UART.
-  Only the narrowband stream is continuous. About 0.07 % of its samples showed a phase jump in a 40 s test.
+  Only the narrowband stream is continuous. About 0.05 % of its samples showed a phase jump in 20 s tests, in short bursts.
 - **Emissions only partly checked.** Between 2400 and 2500 MHz the largest extra component is the LO leak, 28.5 dB below the signal.
   The second harmonic is about 60 dB down, uncalibrated. Other bands have not been measured.
 - **No absolute power calibration.** Levels are in dBFS.

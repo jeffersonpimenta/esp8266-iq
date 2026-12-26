@@ -107,12 +107,14 @@ class Mon:
         d = np.diff(v, axis=0).astype(np.int16).astype(float); f = np.fft.rfftfreq(n - 1, 1 / fs); e = 1 / np.sinc(f / fs) if flat else 1
         return np.fft.irfft(np.fft.rfft(d[:, 0]) * e, n - 1) + 1j * np.fft.irfft(np.fft.rfft(d[:, 1]) * e * np.exp(-2j * np.pi * f * tau), n - 1), fs
     def stream(self, f, fs=20000, seconds=1.0, shift=10):
-        """continuous narrowband IQ around f Hz from the channel centre (rounded to 78.125 kHz, either sign); returns samples, (late starts, unfinished integrations)"""
+        """continuous narrowband IQ around f Hz from the channel centre (rounded to 78.125 kHz, either sign); returns samples, (late reads, 0)"""
         self.wr(0x600005b8, 1 << 18 | round(f / 78125) & 0x3ff); cyc = round(160e6 / fs); n = int(seconds * fs); old = self.s.timeout
         self.s.reset_input_buffer(); self.s.timeout = seconds + 2
-        self.s.write(f"n {cyc // 4 - 120} {cyc} {n} {shift}\n".encode()); d = self.s.read(4 * n); r = self.s.readline(); self.s.timeout = old; self.wr(0x600005b8, 0)
+        self.s.write(f"n {cyc} {n} {shift}\n".encode()); d = self.s.read(4 * n); r = self.s.readline(); self.s.timeout = old; self.wr(0x600005b8, 0)
         if len(d) != 4 * n or not r.startswith(b"OK"): raise RuntimeError(("stream", len(d), r))
-        v = np.frombuffer(d, "<i2"); return v[0::2] + 1j * v[1::2], tuple(map(int, r.split()[1:]))
+        v = np.frombuffer(d, "<i2"); x = v[0::2] + 1j * v[1::2]; k = 128000 // cyc
+        x[k::k] *= cyc / (cyc - 97)                          # the sample after an estimator restart misses 97 cycles
+        return x, (int(r.split()[1]), 0)
     def tx_stream(self, base, dev, cyc):
         """send signed frequency deviations (78.125 kHz steps), one every cyc CPU cycles, while the PC feeds them; returns underruns.
         Needs the transmit path on (tx.Tone) and at most 10 s"""

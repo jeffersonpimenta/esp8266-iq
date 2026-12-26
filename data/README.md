@@ -42,3 +42,4 @@
 | `exp51_live.json`, `exp51_live2.json`, `exp51_levels_live.json` | The same with live accumulator reads |
 | `exp52.json`, `exp53.json` | Accumulators during a run; averaged bursts against raw samples |
 | `exp54.json`, `exp55.json`, `exp55_droop.json` | Averaged I/Q bursts: phase, delay, band; QAM against raw samples; the same without droop correction |
+| `exp56.json`, `exp56_uncorrected.json` | Stream with live reads, with and without the restart correction |
