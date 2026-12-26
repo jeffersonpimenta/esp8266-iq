@@ -21,8 +21,10 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - RX gain hold (`exp14` to `exp17`), passband with held gain (`exp18`), TX rate (`exp19`)
 
+- Half-word bursts of 14,336 samples (`exp20`), hold stability (`exp21`)
+
 ## Queue
-1. [building] RX: half-word capture (`h` command) with the 7+7 bit format, to double the burst
+1. RX: hold the gain in a cabled setup, to separate gain from path (needs the user: cable and at least 60 dB of attenuation)
 2. RX: choose the gain directly, by writing one entry to the whole gain table
 3. TX: harmonics; tighter write loop; both generators together
 4. Mux bits 2:0 and 9:8: decode the other status bits and the third word format

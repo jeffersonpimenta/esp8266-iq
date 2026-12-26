@@ -14,6 +14,15 @@ def find_port():
     return p[0]
 
 class Mon:
+    def burst(self, n=14336):
+        """7-bit IQ, twice the length of cap(); returns complex samples (full scale 64) and the sample rate"""
+        old = self.rd(MUX); self.wr(MUX, 0x30)
+        try:
+            _, w, c = self.cmd("h", hex(ADC), n).split(); d = self.s.read(int(w) * 2)
+        finally: self.wr(MUX, old)
+        if len(d) != int(w) * 2: raise RuntimeError("short read")
+        v = np.frombuffer(d, "<u2").astype(np.int32); s = lambda x: ((x & 0x7f) ^ 0x40) - 0x40
+        return s(v >> 7) + 1j * s(v), 160e6 * int(w) / int(c)
     def __init__(self, port=None):
         port = port or find_port()
         s = self.s = serial.Serial(baudrate=921600, timeout=2)
@@ -72,7 +81,7 @@ class Mon:
         if len(d) != int(w) * 4: raise RuntimeError("short read")
         return np.frombuffer(d, "<u4"), 160e6 * int(w) / int(c)
 
-ADC = 0x60009830
+ADC, MUX = 0x60009830, 0x60009a28
 
 def iq(w):
     """word -> complex: I is bits 19:10, Q is bits 9:0, both signed (exp01 fixed the order)"""

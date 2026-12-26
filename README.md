@@ -37,7 +37,7 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Property | Measured |
 |---|---|
 | Sample rate | 5.71 MSa/s with uniform spacing, CPU at 160 MHz |
-| Burst length | up to 7168 samples, about 1.25 ms |
+| Burst length | 7168 samples (1.25 ms) at 10 bits, or 14,336 samples (2.51 ms) at 7 bits |
 | Passband | -3 dB near +/-9.7 MHz around the channel |
 | Tuning | Wi-Fi channels 1 to 13 |
 | Gain | AGC, or held at the AGC's choice by one register bit. Held, the level follows the input within a few dB over 45 dB |

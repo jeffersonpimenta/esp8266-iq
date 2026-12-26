@@ -189,3 +189,12 @@ before the first and to `0x1e0` before the second. Reading the table back return
 | Correlation | 0.971 | 0.959 | 0.986 | 0.975 | 0.951 | 0.934 | 0.153 |
 
 The limit is the present C loop, not necessarily the hardware.
+
+**Bursts of twice the length (`exp20`).** The new command `h` keeps the low 16 bits of each read, which is all that the 7+7 bit format needs. 14,336 samples,
+2.51 ms, at the same 5.714 MSa/s. With a carrier, the peak stands 49 to 65 dB above the median bin, against 55 to 61 dB for 10-bit captures of half the length.
+Phase steps between blocks of 256 samples stay below 5 degrees, so no samples are lost.
+
+**Is the held gain stable? (`exp21`)** The carrier level moved by several dB between captures although the gain was held. Over five runs of 6 s, the noise
+floor of the captures without Wi-Fi traffic stayed between -64.3 and -62.1 dBFS, while the carrier wandered between about -12 and -23 dBFS. In earlier runs the floor
+moved with the gain (-57, -64 and -74 dBFS for three held states). This points to a constant gain and a changing path over the air. A cabled test is needed to prove it.
+Captures with Wi-Fi traffic can show the carrier up to 11 dB off.

@@ -17,3 +17,5 @@
 | `exp15.json`, `exp16.json`, `exp17.json` | Gain hold candidates: tone level, floor, gain index and its share for each capture |
 | `exp18.json` | Passband (`bw`), linearity (`lin`), carrier off (`off`): level, spread, floor, clipping |
 | `exp19.json` | Transmit update rate: late writes and correlation |
+| `exp20.json` | 10-bit captures and 7-bit bursts of a carrier |
+| `exp21.json` | Held gain over time: seconds, carrier level, floor |

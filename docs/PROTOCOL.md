@@ -11,6 +11,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `x ADDR A0 .. A9` | Call a function with up to 10 arguments | `OK` and the return value |
 | `s ADDR WORDS READS` | AND and OR of repeated reads | `OK` and `and:or` for each word |
 | `c ADDR N MODE` | Read ADDR N times with interrupts off. Mode 0 is uniform, mode 1 is unrolled and faster | `BIN words cycles`, then the words, little endian |
+| `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |
 | `ch N` | Select a Wi-Fi channel | `OK 1` |
