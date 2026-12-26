@@ -58,5 +58,23 @@ class HackRF:
         if cnt < 2 * n: raise RuntimeError("short RX")
         d = np.concatenate(got)[:2 * n].astype(np.float32) / 128
         return d[0::2] + 1j * d[1::2]
+    def listen(self, f, lna=16, vga=16):
+        """stream continuously; read with fresh()"""
+        import threading
+        self.stop(); self._c = threading.Condition(); self._k = 0; self._b = None
+        def cb(t):
+            b = np.ctypeslib.as_array(t[0].buf, (t[0].vlen,)).view(np.int8).copy()
+            with self._c: self._b = b; self._k += 1; self._c.notify_all()
+            return 0
+        self._cb = CB(cb); self.freq(f)
+        self.ck(self.l.hackrf_set_lna_gain(self.h, C.c_uint32(lna))); self.ck(self.l.hackrf_set_vga_gain(self.h, C.c_uint32(vga)))
+        self.ck(self.l.hackrf_start_rx(self.h, self._cb, None)); self.mode = "rx"; self.fresh(8)
+    def fresh(self, skip=5):
+        """one USB buffer that arrives after `skip` others, to get past the queue"""
+        with self._c:
+            k = self._k + skip + 1
+            if not self._c.wait_for(lambda: self._k >= k, 2): raise RuntimeError("no RX data")
+            d = self._b.astype(np.float32) / 128
+        return d[0::2] + 1j * d[1::2]
     def stop(self):
         if self.mode: getattr(self.l, f"hackrf_stop_{self.mode}")(self.h); self.mode = None

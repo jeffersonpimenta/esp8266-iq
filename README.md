@@ -5,7 +5,8 @@ Raw IQ reception on the ESP8266EX, through an undocumented baseband register.
 The ESP32 family has several raw-IQ projects. We found none for the older ESP8266, so this repository explores that chip:
 what works, how it was found, and what failed.
 
-> **Status: research in progress.** RX works in short bursts. TX has not been tested. Tested on one board only.
+> **Status: research in progress.** RX works in short bursts. TX works for tones from the internal generators; arbitrary IQ
+> transmission has not been shown. Tested on one board only.
 
 ## Result so far
 

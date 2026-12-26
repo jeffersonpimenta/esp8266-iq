@@ -90,3 +90,23 @@ the controls. The three misses had a single capture each and are not shown to be
 **Mux formats (`exp06`).** The 10, 9 and 7 bit formats show the same level and the same edge near +/-10 MHz, so they look like
 one signal with fewer bits, not the output of a channel filter. They do not help against aliasing. Near the band edge the levels
 depend on the AGC state. In-band image rejection is 32 to 41 dB, which also confirms the I/Q order in each format.
+
+**First transmission (`exp07`).** Sequence, taken from how the calibration code in `libphy.a` uses the PHY function table:
+`rom_pbus_debugmode`, `rom_pbus_set_txgain`, `rom_pbus_xpd_tx_on`, `rom_start_tx_tone(1, f, att, 0...)`. HackRF at minimum gain:
+
+| Frequency word | Expected offset | Measured peak |
+|---|---|---|
+| `0x040` | +5.000 MHz | +4.949 MHz |
+| `0x020` | +2.500 MHz | +2.449 MHz |
+| `0x000` | 0 | -0.051 MHz |
+| `0x3c0` | -5.000 MHz | -5.051 MHz |
+
+So the word is signed, 10 bits, and one step is 80 MHz / 1024 = 78.125 kHz. The constant -50 kHz is the crystal difference seen on RX.
+With the TX chain on but no tone, nothing was seen above the noise.
+
+**Hang on the second transmission.** Entering debug mode again after `rom_pbus_xpd_tx_off` + `rom_pbus_workmode` hangs, probably because
+debug mode waits for the receiver to be powered. `host/tx.py` ends every transmission with a hardware reset instead.
+
+**Levels (`exp08`).** The tone is about 58 dB over the noise per bin, with HackRF LNA 16 dB and VGA 20 dB. It disappears after the reset.
+The level fell by several dB while the tone was on, so the attenuation and gain tables of this run are not calibrated.
+The second generator, `0x600005bc`, also radiates, with an image 32 dB down. The third, `0x600005c4`, was not seen on the air.
