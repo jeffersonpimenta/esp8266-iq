@@ -22,6 +22,7 @@ and the same word holds an attenuation. Writing that word at a fixed rate theref
 | 16-QAM, 1.67 MBd | EVM 7.2 to 8.0 %, no wrong symbol in 2640, no equaliser |
 | 64-QAM, 1.67 MBd | EVM 6.7 to 8.1 %, 2.5 % of the symbols wrong |
 | Continuous FSK | Fed by the PC while it transmits: 80,000 4-FSK symbols at 20 kBd without an error (`Mon.tx_stream`) |
+| Packets from the chip | 2-FSK, 4 kBd, framed by the firmware, any carrier frequency by sigma-delta: 20 of 20 received (`Mon.send_packet`) |
 | Two carriers | Both tone generators work together; third order products are 39 dB down at 12 dB below full level |
 
 Interrupts are off while a buffered waveform plays. No register that takes I and Q samples directly has been found yet.
@@ -46,7 +47,8 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | 64-QAM, 2 MBd | EVM 5.9 %, no wrong symbol in 2016, no equaliser |
 | Gain | AGC, held at the AGC's choice by one register bit, or set directly over more than 60 dB (`host/gain.py`) |
 | Continuous stream | 23 kSa/s complex over the UART at 921600 baud, 36.7 kSa/s at 1.5 Mbaud, tunable in the passband in 78 kHz steps; 24,000 QPSK symbols in a row without an error (`Mon.stream`) |
-| Demodulation on the chip | 2-FSK packets, 4 kBd, with CRC: all complete packets received at medium levels, no PC involved (`d` command) |
+| Demodulation on the chip | 2-FSK packets, 4 kBd, with CRC: about 1 % lost at a medium level and 4 % at a weak one, no PC involved (`d` command) |
+| Trigger | A capture can start 1 to 2 us after the AGC sees a signal (`Mon.triggered`) |
 | Hardware correlator | 40 MSa/s, tuned by the tone generator: spectrum scan of the whole passband without aliasing (`host/hwscan.py`) |
 | Image rejection | 32 to 41 dB inside the band |
 | Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |

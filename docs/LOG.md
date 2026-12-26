@@ -370,3 +370,19 @@ Every packet with a good CRC had the right text. The last row was meant as a con
 channel, weakened only by the side lobes of the integrator (about 23 dB in theory). Selectivity is poor at multiples of the sample rate.
 
 The first run stopped after three cases, because the script restarted the HackRF transmitter without stopping it. Those cases gave 56, 0 (off) and 56 good packets in 5 s.
+
+**Packet error rate (`exp47`).** 50 s for each level with the packets of `exp46`, about 564 sent: 558 good and 3 bad at VGA 30 dB, 539 good and 24 bad at 5 dB. That is about 1 % and 4 % lost.
+
+**Packets sent by the chip (`exp48`).** The firmware command `k` frames a text and sends it in the format that the command `d` receives. The deviation of 5 kHz is far below the 78.125 kHz step of
+the tone generator. A first order sigma-delta switches between neighbouring words every 40 CPU cycles (4 MSa/s), which also allows any carrier frequency; the test used +1.27 MHz.
+Demodulated from a HackRF recording: 20 of 20 packets with a good CRC and the right text, none in a recording with the transmitter off. The spurious signals of the sigma-delta have not been measured.
+
+**Captures started by the AGC (`exp49`).** The firmware command `g` waits for bit 31 of the debug word (first AGC reaction, `exp45`) and then captures. Carrier pulses of 200 us every 10 ms,
+120 captures of 1024 samples each, counted when the first 35 us contain the carrier:
+
+| | Pulses on | Pulses off |
+|---|---|---|
+| Started by the AGC | 100 of 120 | 0 of 120 |
+| Random start | 1 of 120 (5 of 120 in an earlier run) | 0 of 120 |
+
+The other 20 triggers, and all triggers without pulses, were probably other signals in the band, such as Wi-Fi. The first 1 to 2 us of a signal are lost.

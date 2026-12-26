@@ -13,6 +13,8 @@
 //   e N                     send N pseudo random bytes (xorshift32, seed 1) to check the link
 //   m BASE CYC COUNT        transmit stream: signed bytes from the UART move the frequency word of T1; "R" requests 512 bytes
 //   d MS                    receive 2-FSK packets on the chip and print them, then "OK good bad late"
+//   k ATT CENTER DEV LEN    send LEN bytes of the loaded buffer as a 2-FSK packet; frequencies in 78.125 kHz / 65536
+//   g ADDR N MS             like c, but starts when the AGC sees a signal; TIMEOUT after MS
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -209,6 +211,48 @@ static void fsk_listen(uint32_t ms) {
   Serial.printf("OK %u %u %u\n", good, bad, late);
 }
 
+// Send one packet in the format above. The generator steps by 78.125 kHz; a first order sigma-delta over a word every 40 cycles gives
+// the fine frequency. center and dev are in 1/65536 of a step.
+static void IRAM_ATTR __attribute__((noinline)) fsk_bits(uint32_t top, int32_t center, int32_t dev, const uint8_t *p, uint32_t nbits) {
+  volatile uint32_t *t1 = (volatile uint32_t *)0x600005b8;
+  uint32_t ps = xt_rsil(15), next = ccount() + 40;
+  int32_t acc = 0;
+  for (uint32_t i = 0; i < nbits; i++) {
+    int32_t f = p[i >> 3] >> (7 - (i & 7)) & 1 ? center + dev : center - dev;
+    for (uint32_t k = 0; k < 1000; k++) {
+      acc += f;
+      int32_t w = acc >> 16;
+      acc &= 0xffff;
+      while ((int32_t)(ccount() - next) < 0) {}
+      *t1 = top | (w & 0x3ff);
+      next += 40;
+    }
+  }
+  *t1 = 0;
+  xt_wsr_ps(ps);
+}
+
+static void fsk_send(uint32_t att, int32_t center, int32_t dev, const uint8_t *text, uint32_t len) {
+  static uint8_t p[8 + 1 + 255 + 2 + 1];
+  memset(p, 0xaa, 6); p[6] = 0x2d; p[7] = 0xd4; p[8] = len;
+  memcpy(p + 9, text, len);
+  uint16_t c = crc16(p + 8, len + 1);
+  p[9 + len] = c >> 8; p[10 + len] = c; p[11 + len] = 0xaa;
+  ESP.wdtFeed();
+  fsk_bits(1u << 18 | (-att & 0xff) << 10, center, dev, p, 8 * (12 + len));
+}
+
+// Wait until the AGC reports a signal (bit 31 of the ADC word with mux bits 2:0 = 010), then capture n words.
+static uint32_t IRAM_ATTR __attribute__((noinline)) cap_trigger(uint32_t reg, uint32_t *p, uint32_t n, uint32_t timeout) {
+  uint32_t ps = xt_rsil(15), t0 = ccount(), c = 0;
+  while (!(*(volatile uint32_t *)reg >> 31))
+    if (ccount() - t0 > timeout) goto out;
+  c = cap_uniform(reg, p, n);
+out:
+  xt_wsr_ps(ps);
+  return c;
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -256,6 +300,16 @@ static void run(char *s) {
   } else if (!strcmp(cmd, "d")) {
     if (a[0] > 60000) { Serial.println("ERR range"); return; }
     fsk_listen(a[0]);
+  } else if (!strcmp(cmd, "k")) {
+    if (a[3] > 255 || !a[3]) { Serial.println("ERR n"); return; }
+    fsk_send(a[0], a[1], a[2], (const uint8_t *)buf, a[3]);
+    Serial.println("OK");
+  } else if (!strcmp(cmd, "g")) {
+    if (!a[1] || a[1] > MAXN || a[2] > 2000) { Serial.println("ERR n"); return; }
+    uint32_t c = cap_trigger(a[0], buf, a[1], a[2] * 160000);
+    if (!c) { Serial.println("TIMEOUT"); return; }
+    Serial.printf("BIN %u %u\n", a[1], c);
+    Serial.write((uint8_t *)buf, a[1] * 4);
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }

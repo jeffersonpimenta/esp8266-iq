@@ -44,11 +44,13 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - 2-FSK packet receiver on the chip (`exp46`, command `d`)
 
+- Packet error rate (`exp47`), packets sent by the chip (`exp48`), AGC trigger (`exp49`)
+
 ## Queue
-1. Trigger a capture with AGC state bit 31 (mux selector 2), to catch packets
-2. Selectivity of the correlator receiver: two integrations per sample or a window, against folding at multiples of the sample rate
-3. Send the same packets from the chip, so that two boards can talk
-4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
+1. Selectivity of the correlator receiver: folding at multiples of the sample rate
+2. Spurious signals of the sigma-delta transmitter
+3. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
+4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

@@ -116,6 +116,16 @@ class Mon:
         s.timeout = 4; s.readline(); r = s.readline(); s.timeout = old
         if not r.startswith(b"OK"): raise RuntimeError(r)
         return int(r.split()[1])
+    def triggered(self, n=1024, ms=500):
+        """like cap(ADC, n), but starts when the AGC reacts to a signal; None on timeout. Needs mux bits 2:0 = 010 (default)"""
+        self.s.reset_input_buffer(); self.s.write(f"g {ADC:#x} {n} {ms}\n".encode()); r = self.s.readline().split()
+        if r[:1] == [b"TIMEOUT"]: return None
+        if r[:1] != [b"BIN"]: raise RuntimeError(r)
+        d = self.s.read(4 * n); return np.frombuffer(d, "<u4"), 160e6 * n / int(r[2])
+    def send_packet(self, text, f, dev=5000., att=48):
+        """2-FSK packet, 4 kBd; needs the transmit path on (tx.Tone)"""
+        self.load(np.frombuffer(text + bytes(-len(text) % 4), "<u4")); u = lambda h: round(h / 78125 * 65536) & 0xffffffff
+        self.cmd("k", att, u(f), u(dev), len(text))
     def cap(self, a, n=4096, mode=0):
         """returns (uint32 samples, sample rate in Hz at 160 MHz CPU)"""
         _, w, c = self.cmd("c", hex(a), n, mode).split()
