@@ -12,7 +12,7 @@
 //   b BAUD                  answer OK, then change the UART speed (a reset restores 921600)
 //   e N                     send N pseudo random bytes (xorshift32, seed 1) to check the link
 //   m BASE CYC COUNT        transmit stream: signed bytes from the UART move the frequency word of T1; "R" requests 512 bytes
-//   d MS [LEN]              receive 2-FSK packets on the chip and print them, then "OK good bad late"; LEN: integration length, 445
+//   d MS                    receive 2-FSK packets on the chip and print them, then "OK good bad late"
 //   k ATT CENTER DEV LEN    send LEN bytes of the loaded buffer as a 2-FSK packet; frequencies in 78.125 kHz / 65536
 //   g ADDR N MS             like c, but starts when the AGC sees a signal; TIMEOUT after MS
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
@@ -172,30 +172,33 @@ static int32_t atan2i(int32_t y, int32_t x) {
   return y < 0 ? -a : a;
 }
 
-static void IRAM_ATTR fsk_listen(uint32_t ms, uint32_t len) {
+static void IRAM_ATTR fsk_listen(uint32_t ms) {
   // 80 kSa/s from the estimator, low-pass (8 taps), every 2nd output used: 40 kSa/s
   const uint32_t cyc = 2000, SPS = 10, WIN = 160;
   static const int16_t TAP[8] = {1, 13, 43, 71, 71, 43, 13, 1};
   volatile uint32_t *ctl = (volatile uint32_t *)0x6000057c;
   volatile int32_t *acc = (volatile int32_t *)0x60000580;
-  const uint32_t idle = (*ctl & 0x7ffe0000u) | len << 2;  // len * 4 cycles; the rest of cyc is for reading and restarting
+  const uint32_t idle = (*ctl & 0x7ffe0000u) | 32767 << 2;  // the accumulators can be read during a run: take differences,
+                                                              // and restart only every 64 slots (32000 samples)
   static int32_t hist[WIN];
   static int32_t li[16], lq[16];                                         // each value twice, so that a window is contiguous
   static uint8_t pkt[260];
   uint32_t reg[SPS] = {0}, good = 0, bad = 0, late = 0, n = 0, at = 0, bits = 0, pos = 0;
-  int32_t ip = 0, qp = 0, sum = 0, avg = 0, thr = 0;
+  int32_t pi = 0, pq = 0, ip = 0, qp = 0, sum = 0, avg = 0, thr = 0;
   float pwr = 0;
-  bool lock = false;
+  bool lock = false, resync = false;
   memset(hist, 0, sizeof hist); memset(li, 0, sizeof li); memset(lq, 0, sizeof lq);
   uint32_t next = ccount() + cyc, ph = 0, hp = 0;                        // ph = n % SPS, hp = n % WIN
   *ctl = idle; *ctl = idle | 3;
   for (uint32_t k4 = 1, end = ms * 80; k4 < end; k4++) {
     while ((int32_t)(ccount() - next) < 0) {}
     if (ccount() - next > cyc / 20) late++;
-    if (!lock && ccount() - next > cyc / 20) next = ccount();            // printing took too long: start a new time grid
-    for (uint32_t w = ccount(); !(*ctl >> 31) && ccount() - w < cyc;) {}
-    int32_t i = (acc[0] + acc[3]) >> 8, q = (acc[1] - acc[2]) >> 8;
-    *ctl = idle; *ctl = idle | 3;
+    if (!lock && ccount() - next > cyc / 20) { next = ccount(); resync = true; }            // printing took too long: start a new time grid
+    int32_t ti = acc[0], tq = acc[1];
+    tq -= acc[2]; ti += acc[3];
+    int32_t i = (ti - pi) >> 8, q = (tq - pq) >> 8;
+    pi = ti; pq = tq;
+    if (resync || !(k4 & 63)) { *ctl = idle; *ctl = idle | 3; pi = pq = 0; resync = false; }
     next += cyc;
     li[pos] = li[pos + 8] = i; lq[pos] = lq[pos + 8] = q;
     if (++pos == 8) pos = 0;
@@ -323,7 +326,7 @@ static void run(char *s) {
     Serial.printf("\nOK %u\n", u);
   } else if (!strcmp(cmd, "d")) {
     if (a[0] > 60000) { Serial.println("ERR range"); return; }
-    fsk_listen(a[0], a[1] ? a[1] : 445);
+    fsk_listen(a[0]);
   } else if (!strcmp(cmd, "k")) {
     if (a[3] > 255 || !a[3]) { Serial.println("ERR n"); return; }
     fsk_send(a[0], a[1], a[2], (const uint8_t *)buf, a[3]);

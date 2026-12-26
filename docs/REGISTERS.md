@@ -62,7 +62,7 @@ The base is the ROM literal at `0x40000fc4`, read from the chip [HW].
 
 | Address | Use | Tag |
 |---|---|---|
-| `0x6000057c` | Control: bit 0 start; bit 1 low clears the accumulators and bit 31, must be high to run; 16:2 length in samples of 40 MSa/s; bit 31 done. Reading the result and restarting costs about 200 CPU cycles. ROM `0x40006430(arg, length)` starts, `0x40006400()` clears bit 0 | [RE, HW] |
+| `0x6000057c` | Control: bit 0 start; bit 1 low clears the accumulators and bit 31, must be high to run; 16:2 length in samples of 40 MSa/s; bit 31 done. Reading the result and restarting costs about 200 CPU cycles, but the accumulators can be read during a run: take differences. ROM `0x40006430(arg, length)` starts, `0x40006400()` clears bit 0 | [RE, HW] |
 | `0x60000580`..`0x6000058c` | Accumulators a, b, c, d: the received signal mixed with tone generator `T1`. Positive frequency: (a+d) and (b-c). Negative: (a-d) and (b+c) | [HW] |
 | `0x600005dc`, `0x600005e0` | Two accumulators that `rom_dc_iq_est` divides by the length: mean I and mean Q | [RE] |
 | `0x600005e4` | Accumulator of the total power | [HW] |

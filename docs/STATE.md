@@ -50,10 +50,13 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Selectivity of the packet receiver (`exp51`): better at 40, 120, 200 kHz, still folds at multiples of 80 kHz
 
+- Accumulators are readable during a run (`exp52`); used in the packet receiver (`exp51_live`) and for bursts (`exp53`)
+
 ## Queue
-1. Shorter blind time of the estimator: can it restart without the read, or run on while the accumulators are read? This limits selectivity (`exp51`)
-2. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
-3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. Use live differences of the accumulators in the narrowband stream (`n`): no blind gap, fewer spoiled samples
+2. Complex bursts with less aliasing: read two accumulators per sample, loop length a multiple of 4 cycles (`exp53`)
+3. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
+4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

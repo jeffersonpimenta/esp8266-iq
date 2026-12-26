@@ -419,3 +419,29 @@ Without this gap the zeros of the integrator would fall exactly on the folding f
 
 *Failed on the way.* 160 kSa/s with 12 taps: nearly every sample late, no packets, with integrations of 235 and of 225 samples. Also, after printing a packet the loop needed hundreds of samples to get back on time;
 it now starts a new time grid.
+
+**The accumulators can be read while they run (`exp52`).** During one run of 32,767 samples (0.82 ms), a, b, mean I and total power changed at every one of the 4,400 reads, and stopped when bit 31 came up.
+So there is no need to stop the estimator to get a result: the difference of two reads is the sum over the time between them, without a blind gap. The mean I register `0x600005dc` moves in steps of
+64, a to d and the power register in steps of 1.
+
+**Selectivity, second step.** The packet receiver now takes differences every 12.5 us and restarts the estimator only every 64 slots. Same test as above, 27 packets per run, two runs:
+
+| | 40 kHz | 80 kHz | 160 kHz | 400 kHz | 250 kHz, +25 dB |
+|---|---|---|---|---|---|
+| Packets sent off the channel (should be 0) | 0, 0 | 23, 21 | 4, 1 | 0, 0 | |
+| Packets plus a carrier of +15 dB (should be 27) | 25, 27 | 26, 26 | 26, 26 | | 21, 25 |
+
+Before this step the carrier at 80 and 160 kHz left 8 to 14 packets, and the one at 250 kHz none. Now it does almost no harm. Packets sent 80 kHz away are still received when nothing else is on the
+channel: the integrator has a zero at 80 kHz exactly, but the signal is 10 kHz wide. Sensitivity (`exp51_levels_live.json`): 44, 44, 44, 43 and 39 good packets at VGA 38, 25, 15, 5 and 0 dB. One run per level.
+
+**Bursts with less aliasing (`exp53`).** Polling accumulator a in a loop, with the tone generator at 0 Hz, and taking differences gives samples that are averages over the sample period. This register reads faster than
+`0x60009830`: 22 cycles, 7.27 MSa/s. Level against a carrier at 0.3 MHz:
+
+| Carrier offset, MHz | 1.0 | 2.0 | 3.3 | 4.7 | 5.4 | 6.3 | 6.8 | 7.6 | 8.5 |
+|---|---|---|---|---|---|---|---|---|---|
+| Averaged samples, dB | -1.5 | -2.7 | -3.9 | -7.2 | -10.6 | -16.2 | -23.6 | -27.8 | -16.5 |
+| Theory (sinc) | -0.3 | -1.1 | -3.2 | -7.1 | -10.2 | -16.5 | -23.2 | -27.3 | -17.2 |
+| Raw samples, dB | -0.3 | -0.8 | -0.9 | -0.3 | -0.2 | -0.1 | -0.2 | -0.1 | 0.5 |
+
+The carrier stands 62 dB above the median bin, against 56 dB for raw samples. Limits: only one component was read (I and Q need two registers), and 22 cycles are 5.5 estimator samples, which gives a mirror line
+22 dB down. A first analysis assumed the wrong sample rate and showed nonsense.
