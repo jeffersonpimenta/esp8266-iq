@@ -49,3 +49,4 @@
 | `exp67.json` to `exp71.json` | Drops of the amplitude: signals, period, Bluetooth LE channels, interrupts, short drops |
 | `exp72.json` to `exp74.json` | Drops against gain; held gain and fixed gain table, with a carrier, packets and Wi-Fi beacons |
 | `exp75.jsonl`, `exp76.json`, `exp77.json` | Bit flips against the hold leak; packet loss with the fixed gain table, and against held gain |
+| `exp78.json` | Sensitivity limit of the packet receiver with the fixed table |

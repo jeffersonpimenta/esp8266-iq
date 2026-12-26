@@ -561,3 +561,14 @@ Second, weak packets with `hold_gain()` and with the table (`0x7078`), interleav
 
 The table was better in all 8 pairs. The earlier packet error rates and sensitivity limits in this log were measured with `hold_gain()`, so they are too pessimistic. Why hold costs so much for weak packets was not separated: the drops
 and a poorer choice of the frozen gain are both possible.
+
+**Sensitivity limit with the fixed table (`exp78`).** Same setup, about 45 packets sent for each case; good / bad packets:
+
+| Level | -12 dB | -18 dB | -24 dB | -30 dB | -36 dB |
+|---|---|---|---|---|---|
+| Word `0x7038` | 42 / 2 | 12 / 31 | 0 / 7 | 0 / 0 | 0 / 0 |
+| Word `0x7078` | 43 / 1 | 13 / 31 | 0 / 5 | 0 / 0 | 0 / 0 |
+| Word `0x70f8` | 40 / 3 | 19 / 24 | 0 / 8 | 0 / 0 | 0 / 0 |
+
+Half of the packets are lost between -12 and -18 dB. More baseband gain changes little, so noise from the front end or from outside sets the limit. The levels are relative to the HackRF at VGA 0 dB over the
+air; the power at the antenna is not known.
