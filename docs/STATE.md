@@ -40,9 +40,11 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Continuous 4-FSK transmission fed by the PC (`exp44`, `Mon.tx_stream`)
 
+- AGC reaction to a pulse edge (`exp45`)
+
 ## Queue
 1. Demodulate on the chip (for example FSK or OOK from the correlator), without the PC
-2. AGC state and gain index at the same instant (mux selectors 0 and 2), use as a signal trigger
+2. Trigger a capture with AGC state bit 31 (mux selector 2), to catch packets
 3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.

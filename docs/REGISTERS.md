@@ -25,7 +25,7 @@ Selects what `0x60009830` shows. Default `0x22`.
 | 4:3 = `00` | I in 19:10, Q in 9:0 (10 bits) | [HW] |
 | 4:3 = `01` | I in 17:9, Q in 8:0 (9 bits) | [HW] |
 | 4:3 = `1x` | I in 13:7, Q in 6:0 (7 bits) | [HW] |
-| 2:0 | Select the bits above the samples. `000`: bits 26:20 are the receiver gain index, about 1.1 dB per step. Others not decoded | [HW] |
+| 2:0 | Select the bits above the samples. `000`: bits 26:20 are the receiver gain index, about 1.1 dB per step. `010`: AGC state, bit 29 rest, bit 31 first reaction to a signal, bit 30 gain adjustment. `100` and `110` look the same as `000` and `010`; odd values show 0 | [HW] |
 | 5 | No difference seen | [HW] |
 | 9:8 | Bit 8 with 4:3 = `00`: only one 7-bit component, in bits 6:0. Bit 9: no effect seen | [HW] |
 | 11 | With 4:3 = `00`: constant word | [HW] |

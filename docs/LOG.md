@@ -338,3 +338,18 @@ so its buffer stays filled. Test: 80,000 random 4-FSK symbols at 20 kBd (160 kbi
 - The known sequence is used to find the start only; the receiver then follows the clock by itself. The symbol timing moved by about 150 samples of 0.5 us in 4 s, 19 ppm.
 
 The `exp39` QPSK reception test was repeated with this firmware: again no wrong symbol in 24,000.
+
+**What the AGC does when a signal appears (`exp45`).** Carrier pulses, 200 us on and 800 us off. The status bits and the samples share one word, so the time since the edge is exact to
+the length of the edge detector (1.4 us). About 50 rising edges per selector:
+
+| Time after the rising edge | State bits 31:29 (selector 2) | Gain index (selector 0) |
+|---|---|---|
+| up to 0.5 us | bit 29 (100 %) | `0x31` |
+| 1.5 us | bit 31 (44 %), bit 30 (26 %) | `0x31`, `0x34`, `0x32` |
+| 4 to 6 us | bit 30 (98 %) | `0x3a` (100 %) |
+| 8 us | bit 29 (74 %), none (26 %) | `0x31` (62 %), `0x40` (32 %) |
+| 12 to 110 us | bit 29 (100 %) | `0x31` (94 to 98 %) |
+
+This corrects the reading of `exp36`. Bit 31 marks the first reaction, bit 30 the gain adjustment, bit 29 the rest state. The AGC does not stay settled on a plain carrier: it returns to
+rest after about 10 us although the carrier is still on, presumably because no Wi-Fi preamble follows. That explains why levels jump between captures without the gain hold.
+Bit 31 could serve as a signal trigger with a delay of 1 to 2 us. A first run of this experiment was cut off by its time limit; its rising edges of selector 0 (210) agree with the table.
