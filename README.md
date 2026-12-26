@@ -20,7 +20,8 @@ and the same word holds an attenuation. Writing that word at a fixed rate theref
 | Frequency step | 78.125 kHz (80 MHz / 1024) |
 | Amplitude range | about 29 dB |
 | 16-QAM, 1.67 MBd | EVM 7.2 to 8.0 %, no wrong symbol in 2640, no equaliser |
-| 64-QAM, 1.67 MBd | EVM 6.7 to 8.1 %, 2.5 % of the symbols wrong |
+| 64-QAM, 1.67 MBd, full power | EVM 6.7 to 8.1 %, 2.5 % of the symbols wrong |
+| 64-QAM, 1.67 MBd, output word 0x0f (about 12 dB less) | EVM 3.9 to 4.7 %, 0 of 2640 symbols wrong |
 | Continuous FSK | Fed by the PC while it transmits: 80,000 4-FSK symbols at 20 kBd without an error (`Mon.tx_stream`) |
 | Packets from the chip | 2-FSK, 4 kBd, framed by the firmware, any carrier frequency by sigma-delta: 20 of 20 received (`Mon.send_packet`) |
 | Two carriers | Both tone generators work together; third order products are 39 dB down at 12 dB below full level |

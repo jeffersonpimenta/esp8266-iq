@@ -668,3 +668,23 @@ What did not work:
 - *Delay against word length on the air (`exp99_air`).* The paced player `t` gave 13 to 35 % EVM for words of 250 and 300 ns, growing with the length of the word; the reason was not looked into. With 75 ns words the best delay was 50 to 150 ns.
   Not used for the conclusions above. Use the constant loops `u` and `y` for modulation.
 - `exp100` on the air is limited by noise, 16 to 18 dB of SNR: 8.5 to 9.7 % at the best delay against 12 to 13 % without.
+
+**64-QAM at 1.67 MBd on the air without errors (`exp103` to `exp106`).** The corrections from the loopback, taken to the fast player (13.3 MSa/s), made little difference: at 75 ns per word the old delay of one word was already near the best value.
+On channel 11, 65 ns gave 6.1 to 6.9 % against 6.5 to 7.6 % for the old words (three rounds). So the limits were looked for one by one.
+
+- *The receiver, on channel 6.* 12 to 13 % EVM on this day, against 7 to 8 % earlier. `exp104` compares 17 passes of the same signal: 10 to 12 % does not repeat, so it is noise. On channel 11 this part is 3.4 to 3.9 %.
+- *Phase noise.* A plain carrier shows 3.1 to 3.5 % of phase noise within 1 MHz, both oscillators together (`exp105`). Rewriting the word 13 million times per second does not change it. In the loopback the oscillator is common, so this part cancels there.
+- *Compression at full power.* 5.5 % repeats and a linear equaliser does not remove it. With PBUS (7,1) = 0x0f the output is lower and the attenuator is linear, 0.256 dB per step, without the measured table (`exp106`):
+
+  | Output word | Attenuator | EVM, three rounds | Symbol errors |
+  |---|---|---|---|
+  | not changed (full power) | table | 6.7 to 7.3 % | 86 of 2640 |
+  | not changed (full power) | linear | 12.8 to 13.0 % | 424 of 2640 |
+  | 0x1f | linear | 7.1 to 8.0 % | 121 of 2640 |
+  | **0x0f** | **linear** | **3.9 to 4.7 %** | **0 of 2640** |
+  | 0x0f | table | 6.5 to 7.6 % | 9 of 2640 |
+
+The case 0x40 in the data is not valid: the HackRF was saturated. What is left at 0x0f is close to the phase noise alone. The price is power: about 12 dB less than full power for a plain tone at attenuation 40 (`exp96`).
+
+**Do not call `tsen_meas`.** Its code writes to `0x60000750` and `0x6000075c`, in the RTC and SAR block, which the limits of this campaign exclude. It was called once in the second pass over the factory functions, before the code had been read; it returned 0 and no lasting effect was seen.
+The temperature is dropped from the queue.

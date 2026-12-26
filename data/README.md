@@ -55,3 +55,4 @@
 | `exp86.json`, `exp87.json` | Tone power meter and temperature functions; free tuning |
 | `exp88.json` to `exp96.json` | Loopback: level, DC offset, transmitter gain, QAM of the chip to itself, emission on the air |
 | `exp97.json` to `exp102.json` | Correction of the transmitter with the loopback: amplitude delay, model in software, same burst on the air, joined passes |
+| `exp103*.json` to `exp106.json` | Fast 64-QAM on the air: corrected words, split of the error, phase noise, output gain |
