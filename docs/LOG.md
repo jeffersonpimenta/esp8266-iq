@@ -541,3 +541,23 @@ So a strong burst outside the channel still changes the gain while the hold bit 
 A fixed gain does not help there; a quiet channel does.
 
 *Repeatability.* Three holds at the same input froze gains of 128, 459 and 506. The table gave 201 to 202 three times. Use the table for measurements.
+
+**No single bit closes the leak (`exp75`).** With the hold bit set and the Bluetooth LE bursts as the test signal, each of the 712 writable bits in `0x60009a00` to `0x60009afc` was flipped alone. A reference showed about 6 long drops in
+0.3 s. No flip gave fewer than 2. Bit 15 of `0x60009a38` made it worse: 34. A combination of bits or a register in another block was not tested.
+
+**Packets with the fixed gain table (`exp76`, `exp77`).** On-chip receiver, channel 11. First, bad packets at different levels, 66 to 68 sent for each case; with the HackRF off there were no packets, good or bad:
+
+| Level (HackRF VGA; below 0 dB the wave is scaled) | 20 dB | 10 dB | 0 dB | -6 dB | -12 dB |
+|---|---|---|---|---|---|
+| Word `0x7038` | 0 | 0 | 0 | 6 | 5 |
+| Word `0x7078` | 0 | 0 | 0 | 2 | 4 |
+
+Second, weak packets with `hold_gain()` and with the table (`0x7078`), interleaved:
+
+| | 0 dB | -12 dB |
+|---|---|---|
+| `hold_gain()` | 9 bad of 132 | 40 bad of 131 |
+| Fixed table | 0 bad of 132 | 5 bad of 132 |
+
+The table was better in all 8 pairs. The earlier packet error rates and sensitivity limits in this log were measured with `hold_gain()`, so they are too pessimistic. Why hold costs so much for weak packets was not separated: the drops
+and a poorer choice of the frozen gain are both possible.
