@@ -502,3 +502,42 @@ moves the border between two samples, so there are no unfinished integrations an
    Something not decoded as Wi-Fi disturbs channel 13.
 
 Consequence: choose the channel with `host/survey.py` before a measurement. The failed captures in earlier entries on channel 6 say nothing about the receiver.
+
+**QAM on the quiet channel (`exp60`).** `exp55` repeated on channel 11. Median EVM, averaged against raw: 64-QAM at VGA 40 dB 4.1 / 3.9 %, at 30 dB 4.9 / 16.1 %; 16-QAM at 25 dB 6.0 / 8.0 %, at 20 dB 8.0 / 12.5 %;
+QPSK at 15 dB 12.3 / 21.2 %, at 10 dB 20.6 / 35.6 %. Averaging still gains 4 to 5 dB for weak signals. Two of the 24 raw captures were bad here too, both 64-QAM at 30 dB; the averaged captures had none.
+
+**The rest of the packet loss (`exp61` to `exp71`).** Without Wi-Fi the on-chip packet receiver still lost some strong packets on channel 11: 12 of 134 at VGA 20 dB, 2 of 134 at 10 dB, 0 of 134 at 30 dB (`exp62`).
+
+1. *Not the held gain (`exp63`, `exp64`).* The suspicion was that `hold_gain()` freezes a bad moment of the AGC. The received level was the same in every hold, and losses still came one by one: 6 of 224 and 2 of 223 after 16 full restarts.
+2. *Not the receiver code (`exp65`).* The same packets were streamed and demodulated on the PC: 8 of 438 had bit errors, a similar rate. All 10 wrong bits lie on a short drop of the amplitude; only 1.7 % of the
+   packet time is that close to one.
+3. *Two kinds of drops (`exp67`, `exp71`).* Long ones, about 380 us, in pairs 540 us apart, with a carrier as well as with FSK and at two HackRF sample rates; they vanish on channel 11 when the wanted signal is stronger. Short ones, one or two
+   samples. The wrong bits: 8 on short drops, 2 on longer ones (0.6 and 0.9 ms).
+4. *The long ones are Bluetooth LE advertising (`exp68`, `exp69`).* They do not repeat with a fixed period. The interval is 100 ms plus a random time up to 10 ms, which is the rule for BLE advertising. The
+   HackRF, listening to 2402, 2426 and 2480 MHz, hears bursts of about 380 us with the same spacing. No content was demodulated.
+
+   | | Shortest interval | Mean | Longest |
+   |---|---|---|---|
+   | Drops in the ESP8266, tuned to 2462 MHz | 100.01 ms | 104.8 ms | 109.39 ms |
+   | HackRF on the three advertising channels | 100.01 to 100.02 ms | 103.9 to 106.0 ms | 109.39 ms |
+
+   On 2462 MHz itself the HackRF heard next to nothing. The transmitter is thus far outside the channel, and the wanted signal gets weaker during its bursts. The next entry shows why.
+5. *Interrupts are not the cause of the short ones (`exp70`).* An interrupt delays a read, and the idea was that this makes a short drop. With interrupts off there were no late reads, but as many short drops. Packet loss: 0 of 198 with
+   interrupts, 2 of 198 without. The loops of `n` and `d` now run with interrupts off; a last argument of 1 leaves them on.
+6. *The short ones are radio too, source unknown (`exp71`).* The amplitude falls to 0.05 to 0.6 and the phase stays. They come in groups, about 80 us apart, and the groups repeat after about 50 ms or about 1000 ms.
+
+
+**`hold_gain()` does not hold everything (`exp72` to `exp74`).** The first explanation for the long drops was overload of the receiver input. A test with less gain contradicted it: with a gain word written to the
+whole AGC table (`host/gain.py`) there were no long drops at any gain setting but the highest, also with the same front end setting (7). Interleaved comparison, channel 11, carrier at the same level (11,500 to 13,000 against 12,200 to 12,300):
+
+| | Long drops in 4 x 2 s | Short drops | Bad packets |
+|---|---|---|---|
+| `0x60009a2c` bit 21 (`hold_gain`) | 153 | 61 | 1 of 199 |
+| Fixed table, word `0x7038` | 0 | 4 | 0 of 198 |
+
+So a strong burst outside the channel still changes the gain while the hold bit is set. Which part of the AGC does this is not known. The packet numbers alone are too small to show a difference.
+
+*Beacons are another matter (`exp74`).* Raw captures on channel 6, 180 for each mode: 21 bad with hold, 18 with the table. The wanted signal is unchanged in the bad blocks and a residual of 0.2 is added, as in `exp57`.
+A fixed gain does not help there; a quiet channel does.
+
+*Repeatability.* Three holds at the same input froze gains of 128, 459 and 506. The table gave 201 to 202 three times. Use the table for measurements.

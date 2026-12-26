@@ -7,7 +7,7 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 ## Confirmed
 - RX: `0x60009830` holds live samples, I in bits 19:10, Q in bits 9:0. 5.71 MSa/s uniform, 6.53 MSa/s unrolled.
-- Passband about +/-9 MHz. Gain: let the AGC settle, then `hold_gain()` (`0x60009a2c` bit 21).
+- Passband about +/-9 MHz. Gain: use the fixed table (`host/gain.py`); `hold_gain()` (`0x60009a2c` bit 21) leaks when strong bursts arrive (`exp73`).
 - `0x60009a28` is the debug source select: 10, 9 or 7 bit IQ plus status bits.
 
 - TX: `0x600005b8` works as a polar modulator at 5 MSa/s. Always leave TX through a hardware reset (`tx.Tone`).
@@ -58,11 +58,14 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Failed captures and phase jumps are Wi-Fi beacons (`exp57` to `exp59`). Measure on a quiet channel: 11 was quiet on 2026-12-26 (`host/survey.py`)
 
+- Loss of strong packets on channel 11 (`exp61` to `exp74`): amplitude drops; the long ones are Bluetooth LE bursts moving the "held" gain, gone with the fixed table
+
 ## Queue
-1. [running] Repeat the QAM comparison on channel 11 (`exp60`)
-2. Repeat the packet error rate and the sensitivity on channel 11
-3. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
-4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. Sensitivity and packet error rate again with the fixed gain table, channel 11
+2. Which AGC bits move the gain although bit 21 of `0x60009a2c` is set
+3. Source of the short drops (groups about 80 us apart, repeating after about 50 and 1000 ms)
+4. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
+5. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

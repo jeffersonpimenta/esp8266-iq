@@ -8,11 +8,11 @@
 //                           "BIN words cycles\n" + words*4 bytes
 //                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
 //   u ADDR N REPS           write the loaded buffer to ADDR without pacing, returns cycles per pass
-//   n CYC COUNT SHIFT       narrowband stream from the I/Q estimator: COUNT x int16 I, Q, then "OK late"
+//   n CYC COUNT SHIFT IRQ       narrowband stream from the I/Q estimator: COUNT x int16 I, Q, then "OK late"
 //   b BAUD                  answer OK, then change the UART speed (a reset restores 921600)
 //   e N                     send N pseudo random bytes (xorshift32, seed 1) to check the link
 //   m BASE CYC COUNT        transmit stream: signed bytes from the UART move the frequency word of T1; "R" requests 512 bytes
-//   d MS                    receive 2-FSK packets on the chip and print them, then "OK good bad late"
+//   d MS IRQ                receive 2-FSK packets on the chip and print them, then "OK good bad late"
 //   k ATT CENTER DEV LEN    send LEN bytes of the loaded buffer as a 2-FSK packet; frequencies in 78.125 kHz / 65536
 //   g ADDR N MS             like c, but starts when the AGC sees a signal; TIMEOUT after MS
 //   q N                     averaged I/Q burst from the estimator accumulators, 4 MSa/s, N up to 3270
@@ -99,12 +99,15 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) cap_half(uint32_t reg, uint1
 
 // Narrowband stream: the I/Q estimator mixes with tone generator T1; every cyc cycles the accumulators are read while they run.
 // Sends count pairs of int16, the differences of (a+d, b-c) >> shift, then the number of late reads.
-static void stream(uint32_t cyc, uint32_t count, uint32_t shift) {
+// Interrupts are off unless irq is set: an interrupt delays a read and spoils two samples.
+static void stream(uint32_t cyc, uint32_t count, uint32_t shift, bool irq) {
   volatile uint32_t *ctl = (volatile uint32_t *)0x6000057c;
   volatile int32_t *acc = (volatile int32_t *)0x60000580;
   const uint32_t idle = (*ctl & 0x7ffe0000u) | 32767 << 2, every = 128000 / cyc;  // a run lasts 131068 cycles
   uint32_t late = 0, left = every, next = ccount() + cyc;
   int32_t pi = 0, pq = 0;
+  uint32_t ps = irq ? xt_rsil(0) : xt_rsil(15);
+  next = ccount() + cyc;
   *ctl = idle; *ctl = idle | 3;
   for (uint32_t i = 0; i < count; i++) {
     while ((int32_t)(ccount() - next) < 0) {}
@@ -119,6 +122,7 @@ static void stream(uint32_t cyc, uint32_t count, uint32_t shift) {
     if (!(i & 255)) ESP.wdtFeed();
   }
   *ctl = idle;
+  xt_wsr_ps(ps);
   Serial.printf("OK %u\n", late);
 }
 
@@ -173,7 +177,7 @@ static int32_t atan2i(int32_t y, int32_t x) {
   return y < 0 ? -a : a;
 }
 
-static void IRAM_ATTR fsk_listen(uint32_t ms) {
+static void IRAM_ATTR fsk_listen(uint32_t ms, bool irq) {
   // 80 kSa/s from the estimator, low-pass (8 taps), every 2nd output used: 40 kSa/s
   const uint32_t cyc = 2000, SPS = 10, WIN = 160;
   static const int16_t TAP[8] = {1, 13, 43, 71, 71, 43, 13, 1};
@@ -189,6 +193,7 @@ static void IRAM_ATTR fsk_listen(uint32_t ms) {
   float pwr = 0;
   bool lock = false, resync = false;
   memset(hist, 0, sizeof hist); memset(li, 0, sizeof li); memset(lq, 0, sizeof lq);
+  uint32_t ps = irq ? xt_rsil(0) : xt_rsil(15);                                   // see stream()
   uint32_t next = ccount() + cyc, ph = 0, hp = 0;                        // ph = n % SPS, hp = n % WIN
   *ctl = idle; *ctl = idle | 3;
   for (uint32_t k4 = 1, end = ms * 80; k4 < end; k4++) {
@@ -236,6 +241,7 @@ static void IRAM_ATTR fsk_listen(uint32_t ms) {
     if (!(n & 1023)) ESP.wdtFeed();
   }
   *ctl = idle;
+  xt_wsr_ps(ps);
   Serial.printf("OK %u %u %u\n", good, bad, late);
 }
 
@@ -359,7 +365,7 @@ static void run(char *s) {
     Serial.printf("OK %u\n", play_free(a[0], buf, a[1], a[2]));
   } else if (!strcmp(cmd, "n")) {
     if (a[0] < 1000 || a[0] > 64000 || a[2] > 31) { Serial.println("ERR range"); return; }
-    stream(a[0], a[1], a[2]);
+    stream(a[0], a[1], a[2], a[3]);
   } else if (!strcmp(cmd, "b")) {
     if (a[0] < 9600 || a[0] > 4000000) { Serial.println("ERR range"); return; }
     Serial.println("OK"); Serial.flush(); delay(5);
@@ -373,7 +379,7 @@ static void run(char *s) {
     Serial.printf("\nOK %u\n", u);
   } else if (!strcmp(cmd, "d")) {
     if (a[0] > 60000) { Serial.println("ERR range"); return; }
-    fsk_listen(a[0]);
+    fsk_listen(a[0], a[1]);
   } else if (!strcmp(cmd, "k")) {
     if (a[3] > 255 || !a[3]) { Serial.println("ERR n"); return; }
     fsk_send(a[0], a[1], a[2], (const uint8_t *)buf, a[3]);

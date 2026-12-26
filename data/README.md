@@ -44,3 +44,7 @@
 | `exp54.json`, `exp55.json`, `exp55_droop.json` | Averaged I/Q bursts: phase, delay, band; QAM against raw samples; the same without droop correction |
 | `exp56.json`, `exp56_uncorrected.json` | Stream with live reads, with and without the restart correction |
 | `exp57_ch6.json`, `exp57_ch11.json`, `exp58.json`, `exp59.json` | Failed captures: kinds of failure, prediction from beacon times, stream on four channels |
+| `exp60.json` | `exp55` on the quiet channel 11 |
+| `exp61.json` to `exp65.json` | Packet loss: channels, levels, held gain, restarts, demodulation on the PC |
+| `exp67.json` to `exp71.json` | Drops of the amplitude: signals, period, Bluetooth LE channels, interrupts, short drops |
+| `exp72.json` to `exp74.json` | Drops against gain; held gain and fixed gain table, with a carrier, packets and Wi-Fi beacons |

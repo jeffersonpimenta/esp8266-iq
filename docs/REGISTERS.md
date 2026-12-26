@@ -38,6 +38,7 @@ Unmapped addresses in this window read `0xf05a55aa` [HW]. Reads of some blocks a
 
 - **Hold:** set `0x60009a2c` bit 21 [HW]. The receiver keeps the gain that the AGC had chosen; clear the bit to release it. Levels then follow the input
   dB for dB and the noise floor stays constant. `Mon.hold_gain()` does this. The bit is 0 by default.
+  **Not complete:** strong bursts outside the channel, such as Bluetooth LE advertising, still lower the gain for the time of the burst (`exp73`). A constant gain table (`host/gain.py`) does not have this problem.
 - `0x60009b08` bit 27 also holds the gain [HW]; side effects unknown.
 - `0x60009b00` bit 23 only blanks the displayed gain index [HW].
 - **Gain table:** `0x60009e00 + 4 * index`, 128 entries, two words each. Set `0x60009a68` to 30, write the first word, set it to `0x1e0`, write the second
