@@ -28,3 +28,5 @@
 | `exp32.json` | Unpaced transmit loop: cycles per word (or late writes), correlation |
 | `exp33.json`, `exp34.json` | Fast QPSK, 16-QAM and 64-QAM: EVM, errors, received symbols |
 | `exp35.json` | QAM received by the ESP8266: EVM, errors, received symbols |
+| `exp36.json` | Bits 31:20 for each mux selector: duty, toggles and most frequent values |
+| `exp37.json`, `exp38.json` | Hardware correlator: raw accumulators, frequency response, scans |

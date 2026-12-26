@@ -62,10 +62,10 @@ The base is the ROM literal at `0x40000fc4`, read from the chip [HW].
 
 | Address | Use | Tag |
 |---|---|---|
-| `0x6000057c` | Control. `rom_iq_est_enable` writes the length to bits 16:2 and its first argument from bit 18 up, and sets bit 1. `rom_iq_est_disable` clears bit 0 | [RE] |
-| `0x60000580`..`0x6000058c` | Four accumulators, combined as (a+d)^2 + (b-c)^2: a correlation with the tone generator | [RE], meaning [Hyp] |
+| `0x6000057c` | Control: bit 0 start, bit 1 set by the ROM, 16:2 length in samples of 40 MSa/s, bit 31 set after a run. ROM `0x40006430(arg, length)` starts, `0x40006400()` clears bit 0 | [RE, HW] |
+| `0x60000580`..`0x6000058c` | Accumulators a, b, c, d: the received signal mixed with tone generator `T1`. Positive frequency: (a+d) and (b-c). Negative: (a-d) and (b+c) | [HW] |
 | `0x600005dc`, `0x600005e0` | Two accumulators that `rom_dc_iq_est` divides by the length: mean I and mean Q | [RE] |
-| `0x600005e4` | Accumulator, probably total power | [Hyp] |
+| `0x600005e4` | Accumulator of the total power | [HW] |
 
 ## Tone generators (base `0x60000200`)
 

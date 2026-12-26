@@ -288,3 +288,24 @@ equaliser and no phase tracking. Gain, delay and frequency are fitted for each 2
 
 The wrong symbol sequence gives an EVM above 400 % in all cases. A blind software I/Q correction changes the EVM by 0.1 points at most, so it is not needed. The gain held for
 the strong signal was a low one; weak signals would do better with a gain chosen for them.
+
+**Status bits next to the samples (`exp36`).** 48 combinations of selector (mux bits 2:0), signal and round. Selectors 0 and 4 show the gain index. 1, 3, 5 and 7
+show nothing. 2 and 6 show bits 31:29, never two at a time in the common values. Their share of time follows the gain index: bit 29 is as frequent as index `0x31` (rest), bit 30 as
+frequent as `0x3a` (intermediate), and neither as `0x40` (settled on a signal). They look like the state of the AGC. The index and the state were not captured at the same instant, so this is a hypothesis.
+
+**The hardware estimator is a correlator (`exp37`).** `rom_iq_est_enable(arg, length)` starts it, bit 31 of `0x6000057c` is set when we read it afterwards. With the four accumulators a, b, c, d,
+(a+d)^2 + (b-c)^2 is the power at the frequency of tone generator `T1`, and (a-d)^2 + (b+c)^2 is the power at the negative of that frequency:
+
+| HackRF carrier at +1.25 MHz, length 4096 | Positive side | Negative side |
+|---|---|---|
+| `T1` at +1.25 MHz | 139 to 147 dB | 105 to 108 dB |
+| `T1` at -1.25 MHz | 87 to 109 dB | 143 to 147 dB |
+| `T1` at +3.125 MHz | 84 to 91 dB | 79 to 87 dB |
+| Carrier off, any `T1` | 74 to 90 dB | 73 to 88 dB |
+
+Without `T1` the four accumulators stay 0. `0x600005e4` follows the total power: 2.3 million with the carrier, 11 thousand without. The first argument (0 to 3) had no clear effect.
+The transmit path was off.
+
+**Its sample rate is 40 MSa/s (`exp38`).** Moving the carrier around the `T1` frequency gives a sinc response. The first nulls are about 9.8 kHz from the peak at length 4096 and
+about 2.4 kHz at 16384. 40 MHz / 4096 = 9.77 kHz and 40 MHz / 16384 = 2.44 kHz. So the estimator does not suffer from the aliasing of the CPU loop. `hwscan.py` steps `T1` and scans
+the band: carriers at +6.25 and -5.0 MHz appeared in the right bins, at least 30 dB above every other bin, and disappeared with the HackRF off. The bin at 0 MHz is the DC offset.
