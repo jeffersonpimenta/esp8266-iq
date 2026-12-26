@@ -7,17 +7,21 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 ## Confirmed
 - RX: `0x60009830` holds live samples, I in bits 19:10, Q in bits 9:0. 5.71 MSa/s uniform, 6.53 MSa/s unrolled.
-- Fixed gain through ROM `rom_pbus_debugmode` + `rom_pbus_set_rxgain`. Passband about +/-9 MHz.
+- Passband about +/-9 MHz. Fixed gain through PBUS debug mode works but costs about 30 dB of SNR: use the AGC.
+- `0x60009a28` is the debug source select: 10, 9 or 7 bit IQ plus status bits.
+
+## Done
+- `flip` and `readmap` sweeps; mux enumeration (`exp04`), tone (`exp05`), passband per format (`exp06`)
 
 ## Queue
-1. [running] `campaign.py readmap flip`: register map, then single bit flips with the ADC word as witness
-2. Check first: `0x60009800` bit 5, which changed the constant bits of the ADC word in one capture
-3. Rank flips by effect: muxes, sample format, decimation, gain, clocks
-4. TX: tone generator with the HackRF receiving; frequency and attenuation scale; `play()` modulation
-5. TX: look for a direct DAC register like the ESP32's `0x600050d0`
+1. TX: tone generator with the HackRF receiving; frequency and attenuation scale; `play()` modulation
+2. TX: look for a direct DAC register like the ESP32's `0x600050d0`
+3. Hold the gain without PBUS debug mode (`phy_disable_agc`, AGC registers)
+4. Mux bits 2:0 and 9:8: identify status bits (gain index?) and the third word format
+5. Double the burst: 7+7 bit format with 16-bit loads
 6. Dump engine: look for RAM changing by itself after flips
 7. Hardware IQ estimator as a narrowband detector
-8. Better capture: faster loop, timing proof, continuous decimated stream over UART
+8. Repeat passband and linearity with good SNR; spectrum figure for the README
 
 ## How to resume
 - `cd host && python campaign.py JOB` continues where `captures/JOB.jsonl` ends. `captures/STOP` stops it.

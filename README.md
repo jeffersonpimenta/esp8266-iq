@@ -24,7 +24,9 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Burst length | up to 7168 samples, about 1.25 ms |
 | Passband | flat to about +/-9 MHz around the channel |
 | Tuning | Wi-Fi channels 1 to 13 |
-| Gain | AGC, or fixed through ROM functions |
+| Gain | AGC. Fixing it through ROM functions works, but costs about 30 dB of SNR so far |
+| Image rejection | 32 to 41 dB inside the band |
+| Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |
 
 **How we know it is real.** A HackRF carrier was placed at five offsets from channel 6. The spectral peak followed it each
 time, with the same 50 kHz (20 ppm) difference between the two boards. With the carrier off, before and after, there was
