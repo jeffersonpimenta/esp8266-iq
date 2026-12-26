@@ -52,7 +52,8 @@ no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 
 - **Aliasing.** The passband is wider than the sample rate, so signals beyond +/-2.86 MHz fold into the spectrum.
 - **Bursts only.** Interrupts are off during a capture, and the samples then go out over the UART.
-- **No spectrum mask check.** Spurs and out-of-band emissions of the transmitter have not been measured.
+- **Emissions only partly checked.** Between 2400 and 2500 MHz the largest extra component is the LO leak, 28.5 dB below the signal.
+  Harmonics and other bands have not been measured.
 - **No absolute power calibration.** Levels are in dBFS.
 
 ## Quick start

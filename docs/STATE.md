@@ -17,10 +17,12 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - TX: tone (`exp07`), levels (`exp08`), polar modulation (`exp10`), QPSK and 16-QAM (`exp11`)
 
+- DAC register hunt in the front-end and baseband windows: negative (`exp09b`). `phy_disable_agc` does not hold the gain (`exp12`)
+
 ## Queue
-1. [running] TX: look for a direct DAC register, tone path switch on (`exp09_dac_hunt.py`, resumes by itself); rank with `analyze_hunt.py`
-2. TX: spurs and occupied spectrum; faster update rate; both generators together
-3. Hold the gain without PBUS debug mode (`phy_disable_agc`, AGC registers)
+1. RX: hold the gain. Flip sweep with a stepped carrier as witness; PBUS receive settings that differ between debug and work mode
+2. TX: harmonics; faster update rate; both generators together
+3. TX: DAC register hunt in other windows (`0x60000a00`, `0x60000e00`), with bits set in pairs
 4. Mux bits 2:0 and 9:8: identify status bits (gain index?) and the third word format
 5. Double the burst: 7+7 bit format with 16-bit loads
 6. Dump engine: look for RAM changing by itself after flips

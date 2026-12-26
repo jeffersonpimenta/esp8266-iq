@@ -11,3 +11,5 @@
 | `exp08.json` | TX attenuation and gain words, affected by drift |
 | `exp10.npz` | HackRF recordings (complex64, 8 MSa/s, 2438.2 MHz): attenuation staircase and pseudo-random phase |
 | `exp11.npz`, `exp11.json` | HackRF recordings of QPSK and 16-QAM, and the demodulated symbols |
+| `exp09b.csv` | DAC register hunt: carrier near the LO for each flipped bit |
+| `exp12.npz` | Spectrum from 2400 to 2500 MHz with the 16-QAM transmission on and off (MHz, dBFS per bin) |

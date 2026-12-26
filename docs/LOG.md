@@ -133,3 +133,22 @@ at 0.918. A different sequence gives 0.076. 4 of 6.3 million writes were late.
 The error without tracking is a slow phase wander of up to 30 degrees in 1.4 ms, from the two oscillators. The tracking is data-aided: it uses the
 known neighbours of each symbol, not the symbol itself. One complex gain is fitted and there is no equaliser. Each row is one capture of 1.4 ms.
 In simulation the quantised waveform alone gives about 5 %. With the wrong symbol sequence the demodulator finds nothing (EVM over 500 %).
+
+**DAC register hunt, second pass (`exp09b`).** Same method with the tone path switch on and both generators disabled: 14,336 flips in
+`0x60000500`..`0x600005fc` and `0x60009800`..`0x60009dfc`, no hang. The positive control works: bit 18 of `0x600005b8` and of
+`0x600005bc` put a carrier at the LO at -22 dBFS, against a leak of about -54 dBFS. No other flip gave a carrier above -44 dBFS.
+So no single bit in these two windows feeds the DAC in this state. A sample register that needs another enable, or that sits in
+another window, is not excluded. Smaller, slow changes of the leak were seen and not followed up.
+
+**`phy_disable_agc` does not hold the gain (`exp12`).** With a carrier stepped by the HackRF, the received level still jumps by up to 18 dB
+between captures and does not follow the carrier. The search for a clean fixed gain goes on.
+
+**Transmit spectrum, 2400 to 2500 MHz (`exp12`).** 16-QAM, compared with the ESP off, 9.8 kHz bins, not calibrated:
+
+| Component | Level |
+|---|---|
+| Signal, total power | -33.2 dBFS |
+| LO leak at 2436.94 MHz | -61.7 dBFS, 28.5 dB below the signal |
+| Image at -2.64 MHz from the LO | -72.5 dBFS per bin, 26 dB below the signal peak bin |
+
+The other strong lines are also there with the ESP off. Harmonics and frequencies outside this range have not been measured.
