@@ -7,6 +7,7 @@
 //   c ADDR N MODE           capture N reads of ADDR, interrupts off; binary reply
 //                           "BIN words cycles\n" + words*4 bytes
 //                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
+//   u ADDR N REPS           write the loaded buffer to ADDR without pacing, returns cycles per pass
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -61,6 +62,21 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) play(volatile uint32_t *reg,
   return late;
 }
 
+// As fast as the bus allows: no pacing, the period is constant inside a pass. Returns the cycles of the last pass.
+static uint32_t IRAM_ATTR __attribute__((noinline)) play_free(uint32_t reg, const uint32_t *b, uint32_t n, uint32_t reps) {
+  const uint32_t *e = b + n;
+  uint32_t t, c = 0, ps = xt_rsil(15);
+  while (reps--) {
+    const uint32_t *p = b;
+    c = ccount();
+    asm volatile("1: l32i %0, %1, 0\n addi %1, %1, 4\n s32i %0, %2, 0\n bne %1, %3, 1b\n"
+                 : "=&a"(t), "+a"(p) : "a"(reg), "a"(e) : "memory");
+    c = ccount() - c;
+  }
+  xt_wsr_ps(ps);
+  return c;
+}
+
 // Low half of each word only: twice the samples in the same buffer (7+7 bit mux format).
 static uint32_t IRAM_ATTR __attribute__((noinline)) cap_half(uint32_t reg, uint16_t *p, uint32_t n) {
   uint16_t *e = p + n;
@@ -99,6 +115,9 @@ static void run(char *s) {
     uint32_t c = a[2] ? cap_fast(a[0], buf, a[1]) : cap_uniform(a[0], buf, a[1]);
     Serial.printf("BIN %u %u\n", a[1], c);
     Serial.write((uint8_t *)buf, a[1] * 4);
+  } else if (!strcmp(cmd, "u")) {
+    if (!a[1] || a[1] > MAXN || !a[2] || (uint64_t)a[1] * a[2] > 10000000) { Serial.println("ERR n"); return; }
+    Serial.printf("OK %u\n", play_free(a[0], buf, a[1], a[2]));
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }

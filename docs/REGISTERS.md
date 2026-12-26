@@ -45,12 +45,12 @@ Unmapped addresses in this window read `0xf05a55aa` [HW]. Reads of some blocks a
 
   | Word | Bits | Meaning |
   |---|---|---|
-  | 1 | 31:17 | Gain word, 15 bits: 14:12 front end, 11:10 about 4 to 5 dB per step, 9:3 baseband |
+  | 1 | 31:17 | Gain word, 15 bits: 14:12 front end, 11:10 about 5 dB per step, 8:3 baseband, thermometer coded, 6 dB per step up to `0x0f8` |
   | 1 | 16:8 | I offset, coarse |
   | 1, 2 | 7:0 and 31 | I offset, fine: bits 8:1 in word 1, bit 0 in word 2 |
   | 2 | 30:22 | Q offset, coarse |
   | 2 | 21:13 | Q offset, fine |
-  | 2 | 12:2 | I/Q imbalance correction [RE], written as 0 in our tests |
+  | 2 | 12:2 | I/Q imbalance correction [RE]; no effect at the ADC tap [HW] |
 
   Filling all entries with one word gives a direct, fixed gain: `host/gain.py`.
 - ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) sets a chosen gain, but costs about 30 dB of SNR [HW],

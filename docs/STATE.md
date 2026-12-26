@@ -24,14 +24,16 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Half-word bursts of 14,336 samples (`exp20`), hold stability (`exp21`)
 - Second harmonic (`exp22`), direct gain control (`exp23` to `exp27`, `host/gain.py`)
 
+- Gain map (`exp28`), I/Q correction field: no effect at the tap (`exp29`)
+
+- Two generators (`exp30`, `exp31`), unpaced TX at 13.3 MSa/s (`exp32`), 16-QAM and 64-QAM at 1.67 MBd (`exp33`, `exp34`)
+
 ## Queue
-1. [running] Gain map over front end, middle and baseband bits (`exp28`)
-2. RX I/Q correction field of the gain table: can it improve the image rejection of 32 to 41 dB?
-3. TX: tighter write loop; both generators together (two carriers, or finer steps)
-4. Mux bits 2:0 and 9:8: decode the other status bits and the third word format
-5. Hardware IQ estimator as a narrowband detector
-6. Continuous decimated receive stream over the UART
-7. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. Software I/Q correction in `rfmon.py`
+2. Mux bits 2:0 and 9:8: decode the other status bits and the third word format
+3. Hardware IQ estimator as a narrowband detector
+4. Continuous decimated receive stream over the UART
+5. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

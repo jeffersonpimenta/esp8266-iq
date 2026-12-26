@@ -218,3 +218,57 @@ from `set_rx_gain_testchip_50`.
    deviation is likely the HackRF's. `0x7038` and `0x7078` saturate at the strong end.
 
 This also explains why PBUS debug mode was poor: its gain function never switched the front end on.
+
+**Gain map (`exp28`).** 224 gain words, two carrier levels 20 dB apart. Over the air, HackRF VGA 30 dB; levels in dBFS, baseband field 0x000:
+
+| Front end (14:12) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Level, bits 11:10 = 0 | -64.2 | -52.1 | -59.1 | -44.3 | -48.1 | -34.9 | -44.0 | -28.1 |
+| Peak above median bin | 17 | 27 | 22 | 36 | 33 | 43 | 37 | 50 |
+
+Each thermometer step of the baseband field (`0x000`, `0x008`, `0x018`, `0x038`, `0x078`, `0x0f8`) adds about 6 dB; `0x1f8` adds nothing more. With the front end
+at 7 the gain can be set over about 46 dB, as the sum of 16 dB from bits 11:10 and 30 dB from the baseband field. A carrier above about -6 dBFS is compressed. The front-end code is not monotonic.
+
+**I/Q correction field (`exp29`), negative.** Fifteen bit patterns in bits 12:2 of the second word, interleaved with four controls of value 0: the image stays 37.7 to 38.8 dB down
+everywhere, controls 37.9 to 38.6. The field does not act before the point where `0x60009830` taps the signal. Correct the image in software.
+
+**Both tone generators at once (`exp30`, `exp31`).** `T1` at word 32 and `T2` at word 13 give two carriers at the same time. Each one alone leaves nothing at the other's
+frequency (about 60 dB down), so they are independent. The sum drives the transmitter into compression. Third order products relative to the
+weaker carrier, against the attenuation field of both generators:
+
+| Attenuation field | 0 | 24 | 48 | 64 | 80 | 96 |
+|---|---|---|---|---|---|---|
+| Carrier, dB relative to field 0 | 0 | 0 | -3 | -6 | -8 | -12 |
+| IM3, dBc | -8.6 | -13.5 | -17.7 | -18.0 | -30.9 | -39.3 |
+
+Signals with a varying envelope should use an attenuation field of 80 or more. The 16-QAM test of `exp11` corrected the amplitude
+with a table and stayed 3 dB below full level. The HackRF's own
+intermodulation is included.
+
+**Unpaced transmit loop (`exp32`).** Without the timing check, one word leaves every 12 CPU cycles: 13.34 MSa/s. Correlation of a phase modulated signal with the ideal one:
+
+| Phase signal bandwidth | 200 kHz | 500 kHz | 1 MHz |
+|---|---|---|---|
+| Paced, 5 MSa/s | 0.974 | 0.955 | 0.958 |
+| Unpaced, 13.34 MSa/s | 0.974 | 0.963 | 0.905 |
+| Unpaced, compared with the wrong sequence | 0.269 | 0.187 | 0.162 |
+
+**Fast QAM (`exp33`, `exp34`).** The unpaced loop leaves room for faster symbols. Root raised cosine, roll-off 0.35, no equaliser, one pass of the buffer (0.53 ms) per measurement.
+One complex gain, one frequency and one delay are fitted. EVM figures use the data-aided phase tracking of `exp11`; it hardly matters here (untracked EVM is within 0.5 points).
+
+| Symbol rate | 333 kBd | 667 kBd | 1333 kBd | 1667 kBd |
+|---|---|---|---|---|
+| QPSK EVM | 7.3 % | 6.9 % | 9.3 % | 10.9 % |
+| 16-QAM EVM (symbol errors) | 6.9 % (0/176) | 6.5 % (0/352) | 9.7 % (2/704) | 10.0 % (1/880) |
+
+*Amplitude and phase are not aligned.* Writing the attenuation one word (75 ns) later than the frequency improves the result. Part of this follows from the way we
+define the phase: a frequency word reaches its target phase only at the end of its period. Three interleaved rounds with new random symbols, 1.67 MBd:
+
+| Case | EVM in rounds 1, 2, 3 | Symbol errors |
+|---|---|---|
+| 16-QAM, delay 0 | 9.9, 10.5, 15.0 % | 4 / 2640 |
+| 16-QAM, delay 1 | 7.7, 8.0, 7.2 % | 0 / 2640 |
+| 16-QAM, delay 2 | 10.5, 10.8, 11.3 % | 1 / 2640 |
+| 64-QAM, delay 1 | 8.1, 6.7, 7.7 % | 67 / 2640 |
+
+16-QAM at 1.67 MBd is 6.67 Mbit/s of raw symbols inside a burst. 64-QAM is recognisable, but 2.5 % of the symbols are wrong without coding. Demodulating with the wrong symbol sequence fails in every case (`exp33`).

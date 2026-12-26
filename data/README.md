@@ -22,3 +22,8 @@
 | `exp22.json` | Second harmonic: tone, harmonic, word looked at, level, floor |
 | `exp23.json` | Gain table filled with one word, DC words not calibrated |
 | `exp25.json`, `exp26.json`, `exp27.json` | Direct gain: DC calibration, upper gain bits, linearity. Lists are level, spread, floor, DC I, DC Q, index |
+| `exp28.json` | Gain map: gain word, HackRF VGA, then the same list as above |
+| `exp29.json` | I/Q correction field: value, level, image rejection, its spread, floor |
+| `exp30.json`, `exp31.json` | Both tone generators: line levels, and intermodulation against the attenuation field |
+| `exp32.json` | Unpaced transmit loop: cycles per word (or late writes), correlation |
+| `exp33.json`, `exp34.json` | Fast QPSK, 16-QAM and 64-QAM: EVM, errors, received symbols |

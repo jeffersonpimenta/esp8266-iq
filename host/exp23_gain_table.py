@@ -4,12 +4,12 @@ import json
 from rfmon import *
 from hackrf import HackRF
 TAB, CTL = 0x60009e00, 0x60009a68
-def fill(m, g, dc=(256,) * 4, n=128):
-    a, b, c, d = dc; w1 = g << 17 | a << 8 | b >> 1; w2 = (b & 1) << 31 | c << 22 | d << 13
+def fill(m, g, dc=(256,) * 4, n=128, iqc=0):
+    a, b, c, d = dc; w1 = g << 17 | a << 8 | b >> 1; w2 = (b & 1) << 31 | c << 22 | d << 13 | (iqc & 0x7ff) << 2
     m.wrs([p for i in range(n) for p in ((CTL, 30), (TAB + 4 * i, w1), (CTL, 0x1e0), (TAB + 4 * i, w2))])
-def apply(m, g, dc=(256,) * 4, ch=6):
+def apply(m, g, dc=(256,) * 4, ch=6, iqc=0):
     """fill() and make the receiver use it: an entry is only taken over when the index changes or the channel is set"""
-    fill(m, g, dc); m.cmd("ch", ch); time.sleep(.004)
+    fill(m, g, dc, iqc=iqc); m.cmd("ch", ch); time.sleep(.004)
 def look(m, n=5):
     r = []
     for _ in range(n):

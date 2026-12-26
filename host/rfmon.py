@@ -81,6 +81,13 @@ class Mon:
         r = self.s.readline()
         if not r.startswith(b"OK"): raise RuntimeError(r)
         return int(self.cmd("t", hex(a), len(w), reps, cyc).split()[1])
+    def load(self, words):
+        w = np.asarray(words, "<u4"); self.cmd("l", len(w)); self.s.write(w.tobytes()); r = self.s.readline()
+        if not r.startswith(b"OK"): raise RuntimeError(r)
+        return len(w)
+    def play_free(self, a, words, reps=1):
+        """write words to register a as fast as possible; returns CPU cycles per word"""
+        n = self.load(words); return int(self.cmd("u", hex(a), n, reps).split()[1]) / n
     def cap(self, a, n=4096, mode=0):
         """returns (uint32 samples, sample rate in Hz at 160 MHz CPU)"""
         _, w, c = self.cmd("c", hex(a), n, mode).split()

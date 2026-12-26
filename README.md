@@ -9,17 +9,19 @@ what works, how it was found, and what failed.
 
 ## Transmit
 
-![Received QPSK and 16-QAM constellations](docs/img/tx_constellation.png)
+![Received 16-QAM and 64-QAM constellations](docs/img/tx_fast_qam.png)
 
 The chip has a tone generator for calibration, controlled by `0x600005b8`. Its phase is continuous when the frequency changes,
 and the same word holds an attenuation. Writing that word at a fixed rate therefore sets phase and amplitude: a polar modulator.
 
 | Property | Measured |
 |---|---|
-| Update rate | 5 MSa/s, up to 7.27 with 0.4 % late writes; written by the CPU from a buffer of 7168 words that can loop |
+| Update rate | 13.3 MSa/s unpaced, or any paced rate up to about 7 MSa/s; written by the CPU from a buffer of 7168 words that can loop |
 | Frequency step | 78.125 kHz (80 MHz / 1024) |
 | Amplitude range | about 29 dB |
-| 16-QAM, 250 kBd | EVM 8.3 %, 1 wrong symbol in 350, with data-aided phase tracking in the receiver |
+| 16-QAM, 1.67 MBd | EVM 7.2 to 8.0 %, no wrong symbol in 2640, no equaliser |
+| 64-QAM, 1.67 MBd | EVM 6.7 to 8.1 %, 2.5 % of the symbols wrong |
+| Two carriers | Both tone generators work together; third order products are 39 dB down at 12 dB below full level |
 
 Interrupts are off while a waveform plays. No register that takes I and Q samples directly has been found yet.
 
