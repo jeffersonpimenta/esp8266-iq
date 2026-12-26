@@ -34,9 +34,14 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Continuous narrowband stream (`exp39`, `Mon.stream`)
 
+- Mux bits 9:8 (`exp40`): nothing useful
+
 ## Queue
-1. [running] Mux bits 9:8: the third word format. Status bits: capture index and AGC state at the same instant
-2. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. Faster stream: shorter integrations, UART at 2 Mbaud or more, smaller samples
+2. Continuous transmission of data from the host while it is sent (double buffer)
+3. Demodulate on the chip (for example FSK or OOK from the correlator), without the PC
+4. AGC state and gain index at the same instant (mux selectors 0 and 2), use as a signal trigger
+5. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

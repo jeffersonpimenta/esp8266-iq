@@ -319,3 +319,6 @@ samples (47 us) every 50 us, and each result goes out over the UART as two 16-bi
    unfinished one gives a wrong sample; the largest phase step was 163 degrees, the RMS step 1.3 degrees.
 4. *QPSK, 4 kBd, 6 s:* 24,000 symbols in a row, none wrong, EVM 8.1 % (worst 16 ms block 28 %). Frequency, delay and gain are fitted for each block of 64 symbols, with
    the known symbols. The wrong sequence gives 241 %. The delay moved by 2.5 samples in 6 s, which is 21 ppm: the known clock difference of the two boards.
+
+**Mux bits 9:8 (`exp40`).** Eight mux values with a carrier. Bit 9 changes nothing visible. Bit 8 changes the word only when bits 4:3 are 00: bits 6:0 then hold one 7-bit component of the
+signal (carrier 56 dB above the median bin) and all other bits were constant in the capture. With one component only, this format is of no use for IQ.
