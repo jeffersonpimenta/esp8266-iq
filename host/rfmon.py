@@ -104,6 +104,18 @@ class Mon:
         self.s.write(f"n {cyc // 4 - 120} {cyc} {n} {shift}\n".encode()); d = self.s.read(4 * n); r = self.s.readline(); self.s.timeout = old; self.wr(0x600005b8, 0)
         if len(d) != 4 * n or not r.startswith(b"OK"): raise RuntimeError(("stream", len(d), r))
         v = np.frombuffer(d, "<i2"); return v[0::2] + 1j * v[1::2], tuple(map(int, r.split()[1:]))
+    def tx_stream(self, base, dev, cyc):
+        """send signed frequency deviations (78.125 kHz steps), one every cyc CPU cycles, while the PC feeds them; returns underruns.
+        Needs the transmit path on (tx.Tone) and at most 10 s"""
+        b = np.asarray(dev, np.int8).tobytes(); s = self.s; old = s.timeout; s.reset_input_buffer(); s.timeout = 2 + 512 * cyc / 160e6
+        s.write(f"m {base:#x} {cyc} {len(b)}\n".encode())
+        for i in range(0, len(b), 512):
+            r = s.read(1)
+            if r != b"R": raise RuntimeError((r + s.readline())[:60])
+            s.write(b[i:i + 512])
+        s.timeout = 4; s.readline(); r = s.readline(); s.timeout = old
+        if not r.startswith(b"OK"): raise RuntimeError(r)
+        return int(r.split()[1])
     def cap(self, a, n=4096, mode=0):
         """returns (uint32 samples, sample rate in Hz at 160 MHz CPU)"""
         _, w, c = self.cmd("c", hex(a), n, mode).split()

@@ -21,9 +21,10 @@ and the same word holds an attenuation. Writing that word at a fixed rate theref
 | Amplitude range | about 29 dB |
 | 16-QAM, 1.67 MBd | EVM 7.2 to 8.0 %, no wrong symbol in 2640, no equaliser |
 | 64-QAM, 1.67 MBd | EVM 6.7 to 8.1 %, 2.5 % of the symbols wrong |
+| Continuous FSK | Fed by the PC while it transmits: 80,000 4-FSK symbols at 20 kBd without an error (`Mon.tx_stream`) |
 | Two carriers | Both tone generators work together; third order products are 39 dB down at 12 dB below full level |
 
-Interrupts are off while a waveform plays. No register that takes I and Q samples directly has been found yet.
+Interrupts are off while a buffered waveform plays. No register that takes I and Q samples directly has been found yet.
 
 ## Receive
 

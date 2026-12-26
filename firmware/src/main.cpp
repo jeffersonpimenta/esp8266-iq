@@ -9,6 +9,9 @@
 //                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
 //   u ADDR N REPS           write the loaded buffer to ADDR without pacing, returns cycles per pass
 //   n LEN CYC COUNT SHIFT   narrowband stream from the I/Q estimator: COUNT x int16 I, Q, then "OK late"
+//   b BAUD                  answer OK, then change the UART speed (a reset restores 921600)
+//   e N                     send N pseudo random bytes (xorshift32, seed 1) to check the link
+//   m BASE CYC COUNT        transmit stream: signed bytes from the UART move the frequency word of T1; "R" requests 512 bytes
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -100,7 +103,10 @@ static void stream(uint32_t len, uint32_t cyc, uint32_t count, uint32_t shift) {
   for (uint32_t i = 0; i < count; i++) {
     while ((int32_t)(ccount() - next) < 0) {}
     if (ccount() - next > cyc / 20) late++;
-    if (!(*ctl >> 31)) unfinished++;
+    if (!(*ctl >> 31)) {              // started late: wait for the end instead of sending a partial sum
+      unfinished++;
+      for (uint32_t t0 = ccount(); !(*ctl >> 31) && ccount() - t0 < cyc;) {}
+    }
     int32_t a = acc[0], b = acc[1], c = acc[2], d = acc[3];
     *ctl = idle; *ctl = idle | 3;
     next += cyc;
@@ -110,6 +116,34 @@ static void stream(uint32_t len, uint32_t cyc, uint32_t count, uint32_t shift) {
   }
   *ctl = idle;
   Serial.printf("OK %u %u\n", late, unfinished);
+}
+
+// Transmit stream: every cyc cycles one byte from the UART is added (signed) to the frequency field of base and written to T1.
+// The host must keep the receive buffer filled; "R" asks for the next 512 bytes. Returns the underruns.
+static uint32_t txstream(uint32_t base, uint32_t cyc, uint32_t count) {
+  volatile uint32_t *t1 = (volatile uint32_t *)0x600005b8;
+  uint32_t under = 0, asked = 0, got = 0;
+  for (; asked < count && asked < 1536; asked += 512) Serial.write('R');
+  for (uint32_t t0 = millis(); Serial.available() < (int)(count < 1024 ? count : 1024);)
+    if (millis() - t0 > 1000) return 0xffffffff;
+  uint32_t next = ccount() + cyc;
+  while (got < count) {
+    int v = Serial.read();
+    while ((int32_t)(ccount() - next) < 0) {}
+    next += cyc;
+    if (v < 0) {
+      if (++under > 20000) break;
+      continue;
+    }
+    *t1 = (base & ~0x3ffu) | ((base + (int8_t)v) & 0x3ff);
+    if (!(++got & 511)) {
+      if (asked < count) { Serial.write('R'); asked += 512; }
+      ESP.wdtFeed();
+    }
+  }
+  while ((int32_t)(ccount() - next) < 0) {}   // let the last symbol finish
+  *t1 = 0;
+  return under;
 }
 
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
@@ -145,6 +179,17 @@ static void run(char *s) {
   } else if (!strcmp(cmd, "n")) {
     if (!a[0] || a[0] > 32767 || a[1] < a[0] * 4 + 400 || a[3] > 31) { Serial.println("ERR range"); return; }
     stream(a[0], a[1], a[2], a[3]);
+  } else if (!strcmp(cmd, "b")) {
+    if (a[0] < 9600 || a[0] > 4000000) { Serial.println("ERR range"); return; }
+    Serial.println("OK"); Serial.flush(); delay(5);
+    Serial.updateBaudRate(a[0]);
+  } else if (!strcmp(cmd, "e")) {
+    uint32_t x = 1;
+    for (uint32_t i = 0; i < a[0]; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; Serial.write((uint8_t)x); if (!(i & 1023)) ESP.wdtFeed(); }
+  } else if (!strcmp(cmd, "m")) {
+    if (a[1] < 2000 || !a[2] || (uint64_t)a[1] * a[2] > 1600000000ull) { Serial.println("ERR range"); return; }  // 10 s at most
+    uint32_t u = txstream(a[0], a[1], a[2]);
+    Serial.printf("\nOK %u\n", u);
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }
@@ -177,7 +222,7 @@ static void run(char *s) {
 }
 
 void setup() {
-  Serial.setRxBufferSize(1024);
+  Serial.setRxBufferSize(2560);
   Serial.begin(921600);
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);

@@ -329,3 +329,12 @@ pseudo random block arrives without an error at 921600, 1200000 and 1500000 baud
 
 A 40 s run at 36.7 kSa/s delivered all 1,469,912 samples. 181 starts were late, 699 integrations had to be waited for, and 1066 phase steps were larger than 20 degrees
 (0.07 %; Wi-Fi traffic in the band is a possible cause). Negative tuning works: with the carrier at -2.5 MHz the level is 5179 there and 63 at +2.5 MHz, 38 dB lower.
+
+**Continuous transmission fed by the PC (`exp44`).** With the firmware command `m`, each byte from the UART moves the frequency word of `T1` for one symbol. The board asks for blocks of 512 bytes,
+so its buffer stays filled. Test: 80,000 random 4-FSK symbols at 20 kBd (160 kbit in 4 s), deviations -3, -1, 1 and 3 steps of 78.125 kHz, recorded in full by the HackRF.
+
+- First run: no underrun, one wrong symbol, the last one. The firmware switched the tone off as soon as it had written that symbol. It now waits for its end.
+- Second run: no underrun, 0 wrong symbols in 80,000. Shifted symbols as a control: 74.8 % wrong, as expected for four levels.
+- The known sequence is used to find the start only; the receiver then follows the clock by itself. The symbol timing moved by about 150 samples of 0.5 us in 4 s, 19 ppm.
+
+The `exp39` QPSK reception test was repeated with this firmware: again no wrong symbol in 24,000.

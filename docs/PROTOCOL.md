@@ -15,6 +15,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `n LEN CYC COUNT SHIFT` | Continuous narrowband stream: integrate LEN samples of 40 MSa/s every CYC CPU cycles, COUNT times. Set `T1` first | COUNT x int16 I, Q, then `OK late unfinished` |
 | `b BAUD` | Change the UART speed after the answer. A reset restores 921600 | `OK` |
 | `e N` | Link test: N bytes of xorshift32, seed 1 | the bytes |
+| `m BASE CYC COUNT` | Transmit stream, 10 s at most: every CYC cycles one signed byte from the UART is added to the frequency field of BASE and written to `T1` | `R` for each 512 bytes wanted, then a line `OK underruns` |
 | `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |
