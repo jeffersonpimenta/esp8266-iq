@@ -386,3 +386,13 @@ Demodulated from a HackRF recording: 20 of 20 packets with a good CRC and the ri
 | Random start | 1 of 120 (5 of 120 in an earlier run) | 0 of 120 |
 
 The other 20 triggers, and all triggers without pulses, were probably other signals in the band, such as Wi-Fi. The first 1 to 2 us of a signal are lost.
+
+**Spurious signals of the sigma-delta (`exp50`).** 20 MSa/s recording, levels relative to the strongest bin (2.4 kHz) of each signal:
+
+| | Plain tone | Packet at 1.27 MHz | Packet at 1.25 MHz |
+|---|---|---|---|
+| LO leak | -29.0 dB | -26.1 dB | -25.5 dB |
+| Image at the negative frequency | -29.2 dB | -29.2 dB | -28.9 dB |
+| Strongest line of the sigma-delta | none | -35.8 dB, 0.77 MHz from the carrier | -34.2 dB, 0.26 MHz from the carrier |
+
+Attenuation field 48. At field 80 the LO leak is 11 dB worse relative to the signal and the other lines stay the same. The plain tone also shows weaker lines 0.67 MHz on either side (-45 dB).
