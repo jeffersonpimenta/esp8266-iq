@@ -16,6 +16,6 @@ if __name__ == "__main__":
     for g in (0x20, 0x40):
         dc = ready(m, g)
         for M, ns in ((2, 224), (4, 224), (8, 224), (4, 448), (8, 448), (4, 896)):
-            s = syms(M, ns); w = polar_words(wave(s), base); w = np.r_[w, w]; R = [demod(duplex(m, w), s) for _ in range(4)]; bad = demod(duplex(m, w), syms(M, ns, 77))[0]; off = demod(duplex(m, np.zeros(2 * P, np.uint32)), s)[0]
+            s = syms(M, ns); w = polar_words(wave(s), base, delay=0, seam=False); w = np.r_[w, w]; R = [demod(duplex(m, w), s) for _ in range(4)]; bad = demod(duplex(m, w), syms(M, ns, 77))[0]; off = demod(duplex(m, np.zeros(2 * P, np.uint32)), s)[0]
             O.append(dict(gain=hex(g), M=M * M, kbd=FS * ns / P / 1e3, evm=[round(r[0], 4) for r in R], err=sum(r[1] for r in R), n=4 * ns, delay=[r[2] for r in R], wrong=round(bad, 2), tone_off=round(off, 2), r=[[round(float(v.real), 3), round(float(v.imag), 3)] for v in R[0][3]])); print({a: b for a, b in O[-1].items() if a != "r"}, flush=True)
     m.reset(); json.dump(O, open("../captures/exp94.json", "w"))

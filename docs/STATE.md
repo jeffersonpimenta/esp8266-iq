@@ -64,10 +64,11 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Short drops (`exp79` to `exp81`): Wi-Fi of the access point on channel 3, seen through gain changes with a common clock
 - Hidden functions, first pass (`exp82` to `exp85`): carrier offset per frame at `0x60009800`; never call `phy_get_bb_evm`, it stops reception
 - Free tuning and the tone power meter (`exp86`, `exp87`)
+- Distortion of the transmitter: amplitude delay and phase step between passes (`exp97` to `exp102`)
 - Loopback and the output gain of the transmitter (`exp88` to `exp96`, `host/loopback.py`)
 
 ## Queue
-1. Use the loopback to find and correct the fixed distortion of the transmitter (`exp94`: 5 % at 500 kBd, 11 % at 1 MBd)
+1. Take the two corrections of `exp98` and `exp102` (amplitude delay, joined passes) to the fast player `u` and repeat the 64-QAM on the air (`exp34`)
 2. Hidden factory functions, third pass: predistortion memory, `tx_cont_en` with MAC packets, temperature
 3. With the user: a second board (the user has none for now)
 4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)

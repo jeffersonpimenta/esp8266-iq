@@ -54,3 +54,4 @@
 | `exp82.json` to `exp85.json` | Hidden PHY functions: read-out, continuous transmit, loss of reception, check of the carrier offset |
 | `exp86.json`, `exp87.json` | Tone power meter and temperature functions; free tuning |
 | `exp88.json` to `exp96.json` | Loopback: level, DC offset, transmitter gain, QAM of the chip to itself, emission on the air |
+| `exp97.json` to `exp102.json` | Correction of the transmitter with the loopback: amplitude delay, model in software, same burst on the air, joined passes |

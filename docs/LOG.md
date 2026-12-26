@@ -645,3 +645,26 @@ Not tried yet: `test_tout`, `tsen_meas` and `rom_abs_temp` (temperature), `dpd_m
   A wrong symbol sequence gives more than 1000 %, so does a silent transmitter. The four EVM values of a row differ by 0.2 points at most: the error is mostly a fixed distortion and not noise.
 
 The four captures of a row send the same symbols, so the error counts are not from independent data. This is a self-test of one chip; clock errors cannot show up in it.
+
+**The fixed distortion of the transmitter found and corrected with the loopback (`exp97` to `exp102`).** Two causes, both in the way the words were made.
+
+1. *The amplitude was sent too early.* A word sets a frequency, so the phase arrives at its target at the end of the word, but the attenuation acts from the start. An ideal chip in software (`exp99_sim`) already wants the amplitude half a word later,
+   125 ns at 4 MSa/s. In the measurement 150 to 200 ns is best (`exp98`). The same burst heard by the chip and by the HackRF has its best delay in this range on both (`exp100`), so the effect is in the transmitted signal. `polar_words()` now uses 175 ns.
+2. *A phase step where two passes of the buffer meet.* All of the last symbol errors were at this seam, symbols -2 to 1 (`exp102`). The words now start from the phase of the last sample.
+
+New random symbols in every capture, 8 captures per row, no HackRF:
+
+| Signal | Before: EVM, errors (`exp101`) | After: EVM, errors (`exp102`) |
+|---|---|---|
+| 64-QAM, 250 kBd | 3.3 %, 5 of 1792 | 1.5 %, 0 of 1792 |
+| 64-QAM, 500 kBd | 6.2 %, 8 of 3584 | 2.2 %, 0 of 3584 |
+| 16-QAM, 1 MBd | 11.3 %, 11 of 7168 | 4.2 %, 0 of 7168 |
+| 64-QAM, 1 MBd | 11.3 %, 574 of 7168 | 4.2 %, 0 of 7168 |
+
+The software model gives about 1.7 % and 4 % for 500 kBd and 1 MBd at its best delay, so what is left is mostly the coarse steps of the method (one word per 250 ns).
+
+What did not work:
+- *Learning the waveform by iteration (`exp97`).* A little better at 500 kBd (3.1 to 2.1 %), but at 1 MBd it diverged to 24 %. A linear filter made no clear difference.
+- *Delay against word length on the air (`exp99_air`).* The paced player `t` gave 13 to 35 % EVM for words of 250 and 300 ns, growing with the length of the word; the reason was not looked into. With 75 ns words the best delay was 50 to 150 ns.
+  Not used for the conclusions above. Use the constant loops `u` and `y` for modulation.
+- `exp100` on the air is limited by noise, 16 to 18 dB of SNR: 8.5 to 9.7 % at the best delay against 12 to 13 % without.

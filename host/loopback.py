@@ -25,12 +25,17 @@ def level(m, f, att): m.wr(0x600005b8, 1 << 18 | (-att & 0xff) << 10 | f & 0x3ff
 FS = 4e6                                                                    # the full-duplex loop takes 40 CPU cycles
 def duplex(m, words):
     """play the words (at most 7168) and capture the receiver at the same time; one sample per word"""
-    n = m.load(words); m.s.reset_input_buffer(); m.s.write(f"y {n}\n".encode()); r = m.s.readline().split()
+    return fire(m, m.load(words))
+def fire(m, n):
+    """the second half of duplex(): play the n loaded words. The samples replace them in the buffer"""
+    m.s.reset_input_buffer(); m.s.write(f"y {n}\n".encode()); r = m.s.readline().split()
     if r[:1] != [b"BIN"] or round(int(r[2]) / n) != 40: raise RuntimeError(r)
     return iq(np.frombuffer(m.s.read(4 * n), "<u4"))
-def polar_words(x, base=16, clocks=20):
-    """complex waveform at 4 MSa/s -> words; base: carrier in steps of 78.125 kHz; attenuation 0.256 dB per step, 32 dB range"""
-    a = np.clip(np.round(-20 * np.log10(abs(x) / abs(x).max() + 1e-9) / .256), 0, 127).astype(int); p = np.unwrap(np.angle(x)) / 2 / np.pi; acc = 0.; w = np.empty(len(x), np.uint32)
+def polar_words(x, base=16, clocks=20, delay=175e-9, seam=True):
+    """complex waveform at 4 MSa/s -> words; base: carrier in steps of 78.125 kHz; attenuation 0.256 dB per step, 32 dB range.
+    delay: the amplitude is sent this much later than the phase (exp98, exp100); the waveform is taken as periodic.
+    seam: start from the phase of the last sample, so that repeated passes join without a phase step"""
+    n = len(x); g = abs(np.fft.ifft(np.fft.fft(abs(x)) * np.exp(-2j * np.pi * np.fft.fftfreq(n, 1 / FS) * delay)).real); a = np.clip(np.round(-20 * np.log10(g / g.max() + 1e-9) / .256), 0, 127).astype(int); p = np.unwrap(np.angle(x)) / 2 / np.pi; acc = p[0] + (p[-1] - p[0] + .5) % 1 - .5 if seam else 0.; w = np.empty(len(x), np.uint32)
     for i in range(len(x)):
         f = max(-512, min(511, int(round((p[i] + base * clocks * (i + 1) / 1024 - acc) * 1024 / clocks)))); acc += f * clocks / 1024; w[i] = 1 << 18 | (-int(a[i]) & 0xff) << 10 | f & 0x3ff
     return w
