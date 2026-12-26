@@ -8,3 +8,6 @@
 | `exp04.json` | Mux values `0x000`..`0xf3f`: sample statistics, AND (`a`) and OR (`o`) masks, first words. No carrier |
 | `exp05.txt` | Which bit fields carry the HackRF tone, for 128 mux values, AGC on |
 | `exp06.json` | Passband of four mux formats: level, peak over median, image rejection |
+| `exp08.json` | TX attenuation and gain words, affected by drift |
+| `exp10.npz` | HackRF recordings (complex64, 8 MSa/s, 2438.2 MHz): attenuation staircase and pseudo-random phase |
+| `exp11.npz`, `exp11.json` | HackRF recordings of QPSK and 16-QAM, and the demodulated symbols |

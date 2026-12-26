@@ -1,14 +1,29 @@
 # esp8266-iq
 
-Raw IQ reception on the ESP8266EX, through an undocumented baseband register.
+Raw IQ on the ESP8266EX through undocumented registers: receive bursts, and transmit arbitrary waveforms.
 
 The ESP32 family has several raw-IQ projects. We found none for the older ESP8266, so this repository explores that chip:
 what works, how it was found, and what failed.
 
-> **Status: research in progress.** RX works in short bursts. TX works for tones from the internal generators; arbitrary IQ
-> transmission has not been shown. Tested on one board only.
+> **Status: research in progress.** RX works in short bursts. TX works as a polar modulator, shown with 16-QAM. Tested on one board only.
 
-## Result so far
+## Transmit
+
+![Received QPSK and 16-QAM constellations](docs/img/tx_constellation.png)
+
+The chip has a tone generator for calibration, controlled by `0x600005b8`. Its phase is continuous when the frequency changes,
+and the same word holds an attenuation. Writing that word at a fixed rate therefore sets phase and amplitude: a polar modulator.
+
+| Property | Measured |
+|---|---|
+| Update rate | 5 MSa/s, written by the CPU from a buffer of 7168 words that can loop |
+| Frequency step | 78.125 kHz (80 MHz / 1024) |
+| Amplitude range | about 29 dB |
+| 16-QAM, 250 kBd | EVM 8.3 %, 1 wrong symbol in 350, with data-aided phase tracking in the receiver |
+
+Interrupts are off while a waveform plays. No register that takes I and Q samples directly has been found yet.
+
+## Receive
 
 The CPU can poll the live receiver samples at `0x60009830`:
 
@@ -29,7 +44,7 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Image rejection | 32 to 41 dB inside the band |
 | Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |
 
-**How we know it is real.** A HackRF carrier was placed at five offsets from channel 6. The spectral peak followed it each
+**How we know the receiver is real.** A HackRF carrier was placed at five offsets from channel 6. The spectral peak followed it each
 time, with the same 50 kHz (20 ppm) difference between the two boards. With the carrier off, before and after, there was
 no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 
@@ -37,6 +52,7 @@ no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 
 - **Aliasing.** The passband is wider than the sample rate, so signals beyond +/-2.86 MHz fold into the spectrum.
 - **Bursts only.** Interrupts are off during a capture, and the samples then go out over the UART.
+- **No spectrum mask check.** Spurs and out-of-band emissions of the transmitter have not been measured.
 - **No absolute power calibration.** Levels are in dBFS.
 
 ## Quick start

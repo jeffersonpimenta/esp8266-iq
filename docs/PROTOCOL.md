@@ -16,4 +16,4 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `ch N` | Select a Wi-Fi channel | `OK 1` |
 
 The buffer holds 7168 words. The sample rate of a capture is `160e6 * words / cycles`.
-`l` and `t` have not been tested on hardware yet.
+`t` is refused above 320 million cycles in total (2 s).

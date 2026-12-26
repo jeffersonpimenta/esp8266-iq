@@ -58,9 +58,10 @@ The base is the ROM literal at `0x40000fc4`, read from the chip [HW].
 | Bits | Meaning | Tag |
 |---|---|---|
 | 9:0 | Frequency word, signed, 80 MHz / 1024 = 78.125 kHz per step | [HW] |
-| 17:10 | Negated attenuation argument | [RE] |
+| 17:10 | Negated attenuation, signed. 0 to 128 covers about 29 dB, not linear in dB near the top | [HW] |
 | 18 | Enable | [RE] |
 
+The phase is continuous when the word is rewritten [HW], so paced writes give phase and amplitude modulation (`exp10`, `exp11`).
 The first two generators reach the antenna [HW]; the third was not seen on the air [HW].
 `rom_start_tx_tone(en1, f1, att1, en2, f2, att2, en3, f3, att3)` needs the TX chain on first; see `host/tx.py`.
 

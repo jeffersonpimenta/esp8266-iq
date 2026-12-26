@@ -110,3 +110,26 @@ debug mode waits for the receiver to be powered. `host/tx.py` ends every transmi
 **Levels (`exp08`).** The tone is about 58 dB over the noise per bin, with HackRF LNA 16 dB and VGA 20 dB. It disappears after the reset.
 The level fell by several dB while the tone was on, so the attenuation and gain tables of this run are not calibrated.
 The second generator, `0x600005bc`, also radiates, with an image 32 dB down. The third, `0x600005c4`, was not seen on the air.
+
+**DAC register hunt, first pass (`exp09`).** TX chain on, no tone, one bit flipped at a time in `0x60000540`..`0x600005fc`, HackRF
+watching the carrier leak at the LO (about -48 dBFS). Nothing moved it repeatably. This pass was blind: the switch at ROM `0x4000650c`,
+which `rom_start_tx_tone` turns on, was off, and not even the enable bits of the tone generators showed up. It is being repeated with the switch on.
+
+**The tone generator is a phase-continuous NCO (`exp10`).** `play()` wrote `0x600005b8` every 32 CPU cycles (5 MSa/s) with frequency words
+whose accumulated phase follows a pseudo-random signal (200 kHz wide, 0.35 turns RMS). The HackRF recording correlates with the ideal signal
+at 0.918. A different sequence gives 0.076. 4 of 6.3 million writes were late.
+
+**Attenuation field.** One capture with a staircase, which avoids the drift of `exp08`: words 0 to 128 lower the level smoothly by 29 dB, slowly at the top
+(-1.1 dB at 16, -3.7 at 32, -7.5 at 56, -19 at 104). Words above 128 are close to full level, as expected if the field is signed.
+
+**QPSK and 16-QAM (`exp11`).** Frequency words set the phase and the attenuation field sets the amplitude. 250 kBd, root raised cosine 0.35,
+5 MSa/s, 2.5 MHz above the LO, received over the air:
+
+| | EVM, no phase tracking | Errors | EVM, phase tracking | Errors |
+|---|---|---|---|---|
+| QPSK | 35.6 % | 2/350 | 9.9 % | 0/350 |
+| 16-QAM | 18.6 % | 15/350 | 8.3 % | 1/350 |
+
+The error without tracking is a slow phase wander of up to 30 degrees in 1.4 ms, from the two oscillators. The tracking is data-aided: it uses the
+known neighbours of each symbol, not the symbol itself. One complex gain is fitted and there is no equaliser. Each row is one capture of 1.4 ms.
+In simulation the quantised waveform alone gives about 5 %. With the wrong symbol sequence the demodulator finds nothing (EVM over 500 %).
