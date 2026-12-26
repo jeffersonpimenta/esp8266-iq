@@ -42,10 +42,13 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - AGC reaction to a pulse edge (`exp45`)
 
+- 2-FSK packet receiver on the chip (`exp46`, command `d`)
+
 ## Queue
-1. Demodulate on the chip (for example FSK or OOK from the correlator), without the PC
-2. Trigger a capture with AGC state bit 31 (mux selector 2), to catch packets
-3. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
+1. Trigger a capture with AGC state bit 31 (mux selector 2), to catch packets
+2. Selectivity of the correlator receiver: two integrations per sample or a window, against folding at multiples of the sample rate
+3. Send the same packets from the chip, so that two boards can talk
+4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 

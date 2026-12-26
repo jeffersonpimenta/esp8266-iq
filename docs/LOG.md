@@ -353,3 +353,20 @@ the length of the edge detector (1.4 us). About 50 rising edges per selector:
 This corrects the reading of `exp36`. Bit 31 marks the first reaction, bit 30 the gain adjustment, bit 29 the rest state. The AGC does not stay settled on a plain carrier: it returns to
 rest after about 10 us although the carrier is still on, presumably because no Wi-Fi preamble follows. That explains why levels jump between captures without the gain hold.
 Bit 31 could serve as a signal trigger with a delay of 1 to 2 us. A first run of this experiment was cut off by its time limit; its rising edges of selector 0 (210) agree with the table.
+
+**Demodulation on the chip (`exp46`).** The firmware command `d` receives 2-FSK packets without help from the PC: 4 kBd, +/-5 kHz, 40 kSa/s from the correlator, phase step discriminator,
+sync word, length and CRC-16. It prints the text. The HackRF repeats three different packets of 24 to 31 bytes; about 45 fit in each 4 s run, and one is usually cut by the start or the end.
+
+| Case | HackRF VGA | Good CRC | Bad CRC |
+|---|---|---|---|
+| Strong, medium, weak | 38, 25, 15 dB | 44, 44, 44 | 0, 0, 0 |
+| Weaker | 5 dB | 43 | 1 |
+| Weakest | 0 dB | 33 | 8 |
+| Carrier 2 kHz too high, too low | 38 dB | 44, 44 | 0, 0 |
+| HackRF off | - | 0 | 0 |
+| 200 kHz away | 38 dB | 40 | 4 |
+
+Every packet with a good CRC had the right text. The last row was meant as a control and was a bad choice: 200 kHz is five times the sample rate of 40 kSa/s, so the signal folds onto the
+channel, weakened only by the side lobes of the integrator (about 23 dB in theory). Selectivity is poor at multiples of the sample rate.
+
+The first run stopped after three cases, because the script restarted the HackRF transmitter without stopping it. Those cases gave 56, 0 (off) and 56 good packets in 5 s.

@@ -12,6 +12,7 @@
 //   b BAUD                  answer OK, then change the UART speed (a reset restores 921600)
 //   e N                     send N pseudo random bytes (xorshift32, seed 1) to check the link
 //   m BASE CYC COUNT        transmit stream: signed bytes from the UART move the frequency word of T1; "R" requests 512 bytes
+//   d MS                    receive 2-FSK packets on the chip and print them, then "OK good bad late"
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -146,6 +147,68 @@ static uint32_t txstream(uint32_t base, uint32_t cyc, uint32_t count) {
   return under;
 }
 
+// On-chip 2-FSK packet receiver: 4 kBd, 40 kSa/s from the I/Q estimator, T1 is the local oscillator.
+// Packet: preamble 0xAA.., sync 0xAAAA2DD4 (preamble tail included), length, payload, CRC-16/CCITT (init 0xffff) over length and payload.
+static uint16_t crc16(const uint8_t *p, size_t n) {
+  uint16_t c = 0xffff;
+  while (n--) {
+    c ^= *p++ << 8;
+    for (int i = 0; i < 8; i++) c = c & 0x8000 ? c << 1 ^ 0x1021 : c << 1;
+  }
+  return c;
+}
+
+static void fsk_listen(uint32_t ms) {
+  const uint32_t cyc = 4000, SPS = 10, WIN = 160;
+  volatile uint32_t *ctl = (volatile uint32_t *)0x6000057c;
+  volatile int32_t *acc = (volatile int32_t *)0x60000580;
+  const uint32_t idle = (*ctl & 0x7ffe0000u) | 880 << 2;
+  static float hist[WIN];
+  static uint8_t pkt[260];
+  uint32_t reg[SPS] = {0}, good = 0, bad = 0, late = 0, n = 0, at = 0, bits = 0;
+  float ip = 0, qp = 0, sum = 0, avg = 0, thr = 0, pwr = 0;
+  bool lock = false;
+  memset(hist, 0, sizeof hist);
+  uint32_t t0 = millis(), next = ccount() + cyc;
+  *ctl = idle; *ctl = idle | 3;
+  for (; millis() - t0 < ms; n++) {
+    while ((int32_t)(ccount() - next) < 0) {}
+    if (ccount() - next > cyc) { late++; next = ccount(); }
+    for (uint32_t w = ccount(); !(*ctl >> 31) && ccount() - w < cyc;) {}
+    float i = (acc[0] + acc[3]) >> 4, q = (acc[1] - acc[2]) >> 4;
+    *ctl = idle; *ctl = idle | 3;
+    next += cyc;
+    float m2 = i * i + q * q, x = (q * ip - i * qp) / (sqrtf(m2) * sqrtf(ip * ip + qp * qp) + 1.0f);  // sine of the phase step
+    ip = i; qp = q;
+    float &h = hist[n % WIN];
+    avg += x - h; sum += x - hist[(n + WIN - SPS) % WIN]; h = x;      // 16 symbols and 1 symbol
+    if (!(n % 4000)) { avg = 0; for (float v : hist) avg += v; }       // stop rounding errors from growing
+    if (!(n % WIN)) { sum = 0; for (uint32_t k = 0; k < SPS; k++) sum += hist[(n + WIN - k) % WIN]; }
+    if (!lock) {
+      uint32_t &r = reg[n % SPS];
+      r = r << 1 | (sum > avg / 16);
+      if (__builtin_popcount(r ^ 0xAAAA2DD4u) <= 1) { lock = true; thr = avg / 16; at = n + 3 + SPS; bits = 0; pwr = m2; }
+    } else if (n == at) {
+      at += SPS;
+      uint8_t &b = pkt[bits >> 3];
+      b = b << 1 | (sum > thr);
+      bits++;
+      uint32_t want = bits < 8 ? 24 : 8u * (pkt[0] + 3);
+      if (bits == want) {
+        uint32_t len = pkt[0];
+        bool ok = crc16(pkt, len + 1) == (pkt[len + 1] << 8 | pkt[len + 2]);
+        ok ? good++ : bad++;
+        if (ok) { Serial.printf("PKT %u %d ", len, (int)(10 * log10f(pwr + 1))); Serial.write(pkt + 1, len); Serial.write('\n'); }
+        else Serial.println("BAD");
+        lock = false; memset(reg, 0, sizeof reg);
+      }
+    }
+    if (!(n & 1023)) ESP.wdtFeed();
+  }
+  *ctl = idle;
+  Serial.printf("OK %u %u %u\n", good, bad, late);
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -190,6 +253,9 @@ static void run(char *s) {
     if (a[1] < 2000 || !a[2] || (uint64_t)a[1] * a[2] > 1600000000ull) { Serial.println("ERR range"); return; }  // 10 s at most
     uint32_t u = txstream(a[0], a[1], a[2]);
     Serial.printf("\nOK %u\n", u);
+  } else if (!strcmp(cmd, "d")) {
+    if (a[0] > 60000) { Serial.println("ERR range"); return; }
+    fsk_listen(a[0]);
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }

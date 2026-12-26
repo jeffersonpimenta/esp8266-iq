@@ -35,3 +35,4 @@
 | `exp41.json`, `exp42.json`, `exp43.json` | Stream rate limits, UART speeds, 40 s run |
 | `exp44.json` | Continuous 4-FSK transmission: errors, control, timing drift |
 | `exp45.json` | AGC state and gain index against the time since a pulse edge |
+| `exp46.json` | Packets demodulated on the chip: counts for each case |

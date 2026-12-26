@@ -16,6 +16,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `b BAUD` | Change the UART speed after the answer. A reset restores 921600 | `OK` |
 | `e N` | Link test: N bytes of xorshift32, seed 1 | the bytes |
 | `m BASE CYC COUNT` | Transmit stream, 10 s at most: every CYC cycles one signed byte from the UART is added to the frequency field of BASE and written to `T1` | `R` for each 512 bytes wanted, then a line `OK underruns` |
+| `d MS` | Receive 2-FSK packets on the chip for MS milliseconds, 60000 at most. Set `T1` first | `PKT length level text` or `BAD` lines, then `OK good bad late` |
 | `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |
