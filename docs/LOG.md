@@ -445,3 +445,27 @@ channel: the integrator has a zero at 80 kHz exactly, but the signal is 10 kHz w
 
 The carrier stands 62 dB above the median bin, against 56 dB for raw samples. Limits: only one component was read (I and Q need two registers), and 22 cycles are 5.5 estimator samples, which gives a mirror line
 22 dB down. A first analysis assumed the wrong sample rate and showed nonsense.
+
+**Complete I/Q from the accumulators (`exp54`, `exp55`).** The firmware command `q` reads accumulators a and b in one loop of 40 cycles, 10 estimator samples: 4 MSa/s complex, up to 3270 samples (0.82 ms), one
+estimator run. It stores bits 19:4 of each; the differences survive the wrap around.
+
+- *Generator phase.* With `T1` at 0 Hz, a is I and b is Q only if the phase of the generator is 0. Switching `T1` off and on sets it to 0 (3 degrees in 4 of 4 tries). Changing the frequency to 0 without that
+  leaves a random phase (20 to 87 degrees).
+- *Delay.* Q is read after I. The best correction was 98 to 102 ns at four carrier offsets, which is 16 CPU cycles. Uncorrected, the image is only 10 dB down; corrected 38 to 40 dB, at ten offsets from -1.9 to +1.7 MHz.
+- *Outside the band* carriers fold with the attenuation of the averaging, within about 2 dB of the sinc function: 9 to 10 dB at 2.8 MHz, 20 dB at 3.6, 13 dB at 5.2, 28 dB at 7.7. The delay
+  correction is wrong for folded signals, so they mostly appear on the mirrored side.
+- *A trap.* GCC ignored the IRAM attribute on a C++ template. The loop ran from flash and the first pass was 630 cycles late.
+
+QAM at 1 MBd from the HackRF, four captures of three periods for each case, both methods interleaved with the same held gain:
+
+| Signal, HackRF VGA | Averaged: median EVM, errors | Raw `0x60009830`: median EVM, errors |
+|---|---|---|
+| 64-QAM, 40 dB | 4.0 %, 3 | 4.4 %, 686 |
+| 64-QAM, 30 dB | 5.5 %, 109 | 7.5 %, 729 |
+| 16-QAM, 25 dB | 7.3 %, 0 | 11.0 %, 4 |
+| 16-QAM, 20 dB | 11.3 %, 1 | 19.1 %, 726 |
+| QPSK, 15 dB | 18.1 %, 0 | 32.2 %, 361 |
+| QPSK, 10 dB | 29.4 %, 1 | 53.7 %, 186 |
+
+Errors are out of 3024 symbols. The high counts at VGA 15 dB and above come from single captures that failed (one of four in each case, EVM 13 % to above 100 %); the cause is not known, Wi-Fi traffic is likely. The medians are the
+fair comparison: for weak signals averaging gains about 5 dB. A first version without correction of the averaging droop (up to 3 dB inside this signal) was limited to 6.4 % (`exp55_droop.json`).

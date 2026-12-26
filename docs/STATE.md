@@ -52,9 +52,11 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Accumulators are readable during a run (`exp52`); used in the packet receiver (`exp51_live`) and for bursts (`exp53`)
 
+- Averaged complex bursts (`exp54`, `exp55`, `Mon.avg_burst`)
+
 ## Queue
-1. Use live differences of the accumulators in the narrowband stream (`n`): no blind gap, fewer spoiled samples
-2. Complex bursts with less aliasing: read two accumulators per sample, loop length a multiple of 4 cycles (`exp53`)
+1. [running] Use live differences of the accumulators in the narrowband stream (`n`): no blind gap, fewer spoiled samples
+2. Single captures sometimes fail completely (`exp55`): find out whether that is Wi-Fi traffic
 3. With the user: two boards talking with commands `k` and `d`; repeat the main results on the second board
 4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 

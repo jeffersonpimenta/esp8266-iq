@@ -15,6 +15,7 @@
 //   d MS                    receive 2-FSK packets on the chip and print them, then "OK good bad late"
 //   k ATT CENTER DEV LEN    send LEN bytes of the loaded buffer as a 2-FSK packet; frequencies in 78.125 kHz / 65536
 //   g ADDR N MS             like c, but starts when the AGC sees a signal; TIMEOUT after MS
+//   q N                     averaged I/Q burst from the estimator accumulators, 4 MSa/s, N up to 3270
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -280,6 +281,24 @@ out:
   return c;
 }
 
+// Averaged I/Q burst: poll accumulators a and b while one estimator run is going, keep bits 19:4 of each. The host takes differences.
+// The loop takes 40 cycles, 10 estimator samples.
+static uint32_t IRAM_ATTR __attribute__((noinline)) cap_acc(uint32_t *p, uint32_t n) {
+  volatile uint32_t *ctl = (volatile uint32_t *)0x6000057c;
+  const uint32_t idle = (*ctl & 0x7ffe0000u) | 32767 << 2;
+  uint32_t *e = p + n, reg = 0x60000580, t, u, ps = xt_rsil(15);
+  *ctl = idle; *ctl = idle | 3;
+  uint32_t c = ccount();
+  asm volatile("1: l32i %0, %3, 0\n l32i %1, %3, 4\n srli %0, %0, 4\n s16i %0, %2, 0\n srli %1, %1, 4\n s16i %1, %2, 2\n"
+               " addi %2, %2, 4\n bne %2, %4, 1b\n"
+               : "=&a"(t), "=&a"(u), "+a"(p) : "a"(reg), "a"(e) : "memory");
+  c = ccount() - c;
+  if (*ctl >> 31) c = 0;                                                 // the run ended before the last read
+  *ctl = idle;
+  xt_wsr_ps(ps);
+  return c;
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -337,6 +356,12 @@ static void run(char *s) {
     if (!c) { Serial.println("TIMEOUT"); return; }
     Serial.printf("BIN %u %u\n", a[1], c);
     Serial.write((uint8_t *)buf, a[1] * 4);
+  } else if (!strcmp(cmd, "q")) {
+    if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }
+    uint32_t c = cap_acc(buf, a[0]);
+    if (!c) { Serial.println("ERR too long"); return; }
+    Serial.printf("BIN %u %u\n", a[0], c);
+    Serial.write((uint8_t *)buf, a[0] * 4);
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }

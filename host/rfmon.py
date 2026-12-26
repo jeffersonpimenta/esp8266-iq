@@ -97,6 +97,15 @@ class Mon:
     def play_free(self, a, words, reps=1):
         """write words to register a as fast as possible; returns CPU cycles per word"""
         n = self.load(words); return int(self.cmd("u", hex(a), n, reps).split()[1]) / n
+    def avg_burst(self, n=3270, tau=100e-9, flat=True):
+        """complex burst from the 40 MSa/s estimator: averages of 10 samples, 4 MSa/s, at most 3270 samples.
+        Q is read tau seconds after I; this is corrected here, and with flat also the droop of the averaging. Returns samples and rate"""
+        self.wr(0x600005b8, 0); self.wr(0x600005b8, 1 << 18); self.s.reset_input_buffer()
+        self.s.write(f"q {n}\n".encode()); r = self.s.readline().split()
+        if r[:1] != [b"BIN"]: raise RuntimeError(r)
+        fs = 160e6 / round(int(r[2]) / n); v = np.frombuffer(self.s.read(4 * n), "<i2").reshape(-1, 2); self.wr(0x600005b8, 0)
+        d = np.diff(v, axis=0).astype(np.int16).astype(float); f = np.fft.rfftfreq(n - 1, 1 / fs); e = 1 / np.sinc(f / fs) if flat else 1
+        return np.fft.irfft(np.fft.rfft(d[:, 0]) * e, n - 1) + 1j * np.fft.irfft(np.fft.rfft(d[:, 1]) * e * np.exp(-2j * np.pi * f * tau), n - 1), fs
     def stream(self, f, fs=20000, seconds=1.0, shift=10):
         """continuous narrowband IQ around f Hz from the channel centre (rounded to 78.125 kHz, either sign); returns samples, (late starts, unfinished integrations)"""
         self.wr(0x600005b8, 1 << 18 | round(f / 78125) & 0x3ff); cyc = round(160e6 / fs); n = int(seconds * fs); old = self.s.timeout

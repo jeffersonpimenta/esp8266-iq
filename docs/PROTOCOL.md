@@ -19,6 +19,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `d MS` | Receive 2-FSK packets on the chip for MS milliseconds, 60000 at most. Set `T1` first. | `PKT length level text` or `BAD` lines, then `OK good bad late` |
 | `k ATT CENTER DEV LEN` | Send LEN bytes of the loaded buffer as a 2-FSK packet. CENTER and DEV in 78.125 kHz / 65536. Transmit path must be on | `OK` |
 | `g ADDR N MS` | Like `c` mode 0, but wait for the AGC to see a signal, MS milliseconds at most. Needs mux bits 2:0 = `010` | as `c`, or `TIMEOUT` |
+| `q N` | Averaged I/Q burst, 4 MSa/s, N up to 3270. Needs `T1` freshly started at 0 Hz | `BIN words cycles`, then bits 19:4 of accumulators a and b |
 | `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |

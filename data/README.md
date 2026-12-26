@@ -41,3 +41,4 @@
 | `exp51_old.json`, `exp51_new.json`, `exp51_new2.json`, `exp51_levels.json` | Selectivity before and after the filter; levels with the new receiver |
 | `exp51_live.json`, `exp51_live2.json`, `exp51_levels_live.json` | The same with live accumulator reads |
 | `exp52.json`, `exp53.json` | Accumulators during a run; averaged bursts against raw samples |
+| `exp54.json`, `exp55.json`, `exp55_droop.json` | Averaged I/Q bursts: phase, delay, band; QAM against raw samples; the same without droop correction |
