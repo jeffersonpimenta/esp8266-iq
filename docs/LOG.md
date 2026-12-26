@@ -61,3 +61,32 @@ About -45 dBFS is the floor. Sampling at 5.7 MSa/s folds the whole +/-10 MHz ban
 The tone was received on all channels 1 to 13, between about -29 and -37 dBFS.
 
 **Fast loop fixed.** 6.53 MSa/s, but spacing is not uniform; the uniform loop stays the default.
+
+**Bit-flip sweep.** 14,256 captures over `0x60009800`..`0x60009dfc` and `0x60000540`..`0x600005fc`, no hang. Most of the top
+of the ranking is ambient Wi-Fi: it appears on unmapped addresses too, which read `0xf05a55aa`. Seven flips were repeated three
+times against interleaved baselines, and all of them repeated:
+
+| Flip | Effect on `0x60009830` |
+|---|---|
+| `0x60009a28` bits 3, 4, 8, 11 | Different content and different live bits: a source select |
+| `0x60009b1c` bit 0 | Reads 0 |
+| `0x600005c8` bit 16 | Reads 0 |
+| `0x60009840` bit 19 | Bits 19:18 stop changing, large offset. Not understood |
+
+**Mux values (`exp04`).** 1024 values of `0x60009a28` (bits 11:8 and 5:0). None hung the chip.
+
+**First tone test of the mux, invalid.** With the gain fixed through PBUS debug mode, the analysis found no tone even in the
+default source. The tone was in the data, but the margin was too small for the score. The scattered hits of 12 to 15 dB
+from that run mean nothing.
+
+**PBUS debug mode is a poor way to fix the gain.** The same tone, one after the other: -29 dBFS over a median of -53 with
+`fixed_gain()`, and -15.5 dBFS over a median of -70 with the AGC. That is about 30 dB of SNR lost. The passband and linearity
+figures of `exp03` were taken in the poor mode.
+
+**Mux with a tone, AGC on (`exp05`).** The tone had to appear at both test frequencies and be absent when the carrier was
+elsewhere or off. It was found in 125 of the 128 sources tested (`0x000`..`0x31f`, bits 9:8 and 4:0), mostly 38 to 44 dB above
+the controls. The three misses had a single capture each and are not shown to be tone-free.
+
+**Mux formats (`exp06`).** The 10, 9 and 7 bit formats show the same level and the same edge near +/-10 MHz, so they look like
+one signal with fewer bits, not the output of a channel filter. They do not help against aliasing. Near the band edge the levels
+depend on the AGC state. In-band image rejection is 32 to 41 dB, which also confirms the I/Q order in each format.

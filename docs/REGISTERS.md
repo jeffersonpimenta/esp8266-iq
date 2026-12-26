@@ -16,10 +16,29 @@ Undocumented by Espressif. Register names are ours. Evidence tags:
 - [HW] Bits 19:10 are I and bits 9:0 are Q, both signed. Proven with a HackRF carrier at five offsets (`exp01`).
 - [HW] The passband is about +/-9 MHz, set by the analog filter; polling is slower than that, so signals fold.
 
+## Debug source select: `0x60009a28`
+
+Selects what `0x60009830` shows. Default `0x22`.
+
+| Bits | Effect | Tag |
+|---|---|---|
+| 4:3 = `00` | I in 19:10, Q in 9:0 (10 bits) | [HW] |
+| 4:3 = `01` | I in 17:9, Q in 8:0 (9 bits) | [HW] |
+| 4:3 = `1x` | I in 13:7, Q in 6:0 (7 bits) | [HW] |
+| 2:0 | Select the bits above the samples, probably receiver status | [HW], meaning [Hyp] |
+| 5 | No difference seen | [HW] |
+| 9:8 | With 4:3 = `00`: `01` and `11` select another word, whose bits 6:0 carry the tone | [HW], format unknown |
+| 11 | With 4:3 = `00`: constant word | [HW] |
+
+Two other bits stop the word, which then reads 0: `0x60009b1c` bit 0 and `0x600005c8` bit 16 [HW]. They may be enables or clocks [Hyp].
+
+Unmapped addresses in this window read `0xf05a55aa` [HW]. Reads of some blocks above `0x60002000` hang the chip [HW].
+
 ## RX gain
 
 [HW] ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) fixes the gain.
 `rom_pbus_workmode` (`0x40007648`) returns to normal operation. The word has about 10 bits [RE].
+This mode costs about 30 dB of SNR against the AGC [HW]; a better way to hold the gain is still open.
 
 ## Hardware IQ estimator (base `0x60000200`)
 
