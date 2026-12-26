@@ -19,6 +19,7 @@
 //   o                       log of Wi-Fi frames since the last call: "OK lines total capture_us now_us", then end_us airtime_us rssi type source
 //   f                       address of the table of hidden PHY functions
 //   y N                     loopback: play the N loaded words to the tone generator and capture the ADC in the same loop
+//   z START N               write the low bytes of N loaded words to the predistortion memory of the transmitter
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -379,6 +380,16 @@ static void run(char *s) {
     uint32_t c = loopback(0x600005b8, 0x60009830, buf, a[0]);
     Serial.printf("BIN %u %u\n", a[0], c);
     Serial.write((uint8_t *)buf, a[0] * 4);
+  } else if (!strcmp(cmd, "z")) {
+    // predistortion memory of the transmitter, as dpd_mem_write() of libphy does it; register 15 is left with the bypass off
+    if (a[0] > 4095 || !a[1] || a[1] > MAXN || a[0] + a[1] > 4096) { Serial.println("ERR range"); return; }
+    auto wr = (void (*)(int, int, int, int))0x400072d8;
+    for (uint32_t i = 0; i < a[1]; i++) {
+      uint32_t ad = a[0] + i;
+      wr(119, 0, 27, buf[i] & 0xff); wr(119, 0, 5, ad >> 4); wr(119, 0, 6, ad & 15); wr(119, 0, 15, 0x2c); wr(119, 0, 15, 0x28);
+      if (!(i & 63)) yield();
+    }
+    Serial.println("OK");
   } else if (!strcmp(cmd, "u")) {
     if (!a[1] || a[1] > MAXN || !a[2] || (uint64_t)a[1] * a[2] > 10000000) { Serial.println("ERR n"); return; }
     Serial.printf("OK %u\n", play_free(a[0], buf, a[1], a[2]));

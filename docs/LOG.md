@@ -688,3 +688,11 @@ The case 0x40 in the data is not valid: the HackRF was saturated. What is left a
 
 **Do not call `tsen_meas`.** Its code writes to `0x60000750` and `0x6000075c`, in the RTC and SAR block, which the limits of this campaign exclude. It was called once in the second pass over the factory functions, before the code had been read; it returned 0 and no lasting effect was seen.
 The temperature is dropped from the queue.
+
+**The predistortion block: it acts on the transmitter, but no usable table was found (`exp107` to `exp112`).** `dpd_mem_write(address, data, control)` of libphy writes analog block 119: data to register 27, address to registers 5 and 6, a strobe in bit 2 of register 15. `set_dpd_bypass` sets bit 1 of register 15.
+
+- Register 15 is 0x2a as found, so the block is bypassed from the factory. Setting bit 1 to 0 (bypass off) removes the tone, 72 dB. So does bit 3; inverting bit 6 or 7 costs 30 dB; bits 0, 2, 4, 5 change less than 1 dB (`exp108`). Register 8, the scale, does nothing with the bypass on.
+- With the bypass off and register 27 at 0xff the tone comes back, but it is lost again at full amplitude (-53 dBFS against -6). This could be repeated in every run.
+- *From a reset, the values written to the 4096 addresses made no difference* (0x00, 0x40, 0x80, 0xff; two rounds, shuffled, `exp112`). Only the resting value of register 27 counted, and whether it had been 0xff before.
+- In `exp109` and `exp110`, without resets in between, the block kept working with register 27 at 0, with two different curves for the same settings. So it has a state that depends on its history. Two explanations were tried, a table indexed by the amplitude and plain registers with hysteresis; `exp111` and `exp112` contradict both in the simple form.
+- No state gave a clearly better transmitter than the factory setting. Lower power with 0x0f (`exp106`) is the way to a linear output. Not followed further.

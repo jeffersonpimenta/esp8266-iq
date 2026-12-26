@@ -100,3 +100,4 @@ That is absence of evidence, not proof that they do not exist.
 - PBUS (7,1) [HW]: output gain of the transmitter, 48 dB between 0x00 and 0x7f, not in steps of equal size (`exp96`). Write with `rom_pbus_force_test` (`0x4000747c`).
 - PBUS (4,1), (5,1) [HW]: DC offset of I and Q of the receiver, fine words (4,2), (5,2) (`exp90`).
 - Bits 17:10 of the tone generator are a signed number: attenuation 0 to 127 steps of 0.25 dB; beyond that the output is at full power again (`exp89`).
+- Analog block 119, register 15 [HW]: 0x2a as found; bit 1 bypasses the predistortion block, bit 2 is its write strobe, bits 1 and 3 must be 1 for an output. Registers 27 (data), 5 and 6 (address), 8 (scale) belong to the block. The function of its memory is not understood (`exp107` to `exp112`).
