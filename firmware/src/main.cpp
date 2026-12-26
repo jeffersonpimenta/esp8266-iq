@@ -18,6 +18,7 @@
 //   q N                     averaged I/Q burst from the estimator accumulators, 4 MSa/s, N up to 3270
 //   o                       log of Wi-Fi frames since the last call: "OK lines total capture_us now_us", then end_us airtime_us rssi type source
 //   f                       address of the table of hidden PHY functions
+//   y N                     loopback: play the N loaded words to the tone generator and capture the ADC in the same loop
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -84,6 +85,17 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) play_free(uint32_t reg, cons
                  : "=&a"(t), "+a"(p) : "a"(reg), "a"(e) : "memory");
     c = ccount() - c;
   }
+  xt_wsr_ps(ps);
+  return c;
+}
+
+// Loopback: write one word to the tone generator and read the ADC once per pass, in a constant period. The samples replace the words.
+static uint32_t IRAM_ATTR __attribute__((noinline)) loopback(uint32_t out, uint32_t in, uint32_t *p, uint32_t n) {
+  uint32_t *e = p + n, t;
+  uint32_t ps = xt_rsil(15), c = ccount();
+  asm volatile("1: l32i %0, %1, 0\n s32i %0, %2, 0\n l32i %0, %3, 0\n s32i %0, %1, 0\n addi %1, %1, 4\n bne %1, %4, 1b\n"
+               : "=&a"(t), "+a"(p) : "a"(out), "a"(in), "a"(e) : "memory");
+  c = ccount() - c;
   xt_wsr_ps(ps);
   return c;
 }
@@ -362,6 +374,11 @@ static void run(char *s) {
     uint32_t c = a[2] ? cap_fast(a[0], buf, a[1]) : cap_uniform(a[0], buf, a[1]);
     Serial.printf("BIN %u %u\n", a[1], c);
     Serial.write((uint8_t *)buf, a[1] * 4);
+  } else if (!strcmp(cmd, "y")) {
+    if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }
+    uint32_t c = loopback(0x600005b8, 0x60009830, buf, a[0]);
+    Serial.printf("BIN %u %u\n", a[0], c);
+    Serial.write((uint8_t *)buf, a[0] * 4);
   } else if (!strcmp(cmd, "u")) {
     if (!a[1] || a[1] > MAXN || !a[2] || (uint64_t)a[1] * a[2] > 10000000) { Serial.println("ERR n"); return; }
     Serial.printf("OK %u\n", play_free(a[0], buf, a[1], a[2]));

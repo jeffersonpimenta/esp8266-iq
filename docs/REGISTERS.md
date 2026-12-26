@@ -95,3 +95,8 @@ That is absence of evidence, not proof that they do not exist.
 ## Useful hidden functions of libphy
 - `set_rf_freq_offset(1, MHz, offset)` [HW]: free tuning, 1/1024 MHz per step, receive and transmit (`exp87`).
 - `meas_tone_pwr_db(attenuation)` [HW]: sends a tone and returns the detector reading, about 1/8 dB per unit at low power (`exp86`). Needs the transmit path on (see `host/tx.py`).
+
+## Transmitter and receiver together (debug mode)
+- PBUS (7,1) [HW]: output gain of the transmitter, 48 dB between 0x00 and 0x7f, not in steps of equal size (`exp96`). Write with `rom_pbus_force_test` (`0x4000747c`).
+- PBUS (4,1), (5,1) [HW]: DC offset of I and Q of the receiver, fine words (4,2), (5,2) (`exp90`).
+- Bits 17:10 of the tone generator are a signed number: attenuation 0 to 127 steps of 0.25 dB; beyond that the output is at full power again (`exp89`).

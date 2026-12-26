@@ -22,6 +22,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `q N` | Averaged I/Q burst, 4 MSa/s, N up to 3270. Needs `T1` freshly started at 0 Hz | `BIN words cycles`, then bits 19:4 of accumulators a and b |
 | `o` | Wi-Fi frames received since the last call (128 at most), without addresses | `OK lines total capture_us now_us`, then lines `end_us airtime_us rssi type source` |
 | `f` | Address of the table of hidden PHY functions (`factory.cpp`) | `OK address` |
+| `y N` | Loopback: play the N loaded words to `T1` and read the ADC in the same loop, 40 cycles per word | `BIN words cycles`, then the samples |
 | `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |

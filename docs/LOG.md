@@ -618,3 +618,30 @@ Not tried yet: `test_tout`, `tsen_meas` and `rom_abs_temp` (temperature), `dpd_m
   Below 80 the curve bends, as expected from a compressing amplifier. At the weak end 20 steps (5 dB) change the reading by 38 to 40, so one unit is about 1/8 dB there. Repeated readings differ by 1 to 3 units. The zero of the scale is not known.
 - *No effect:* `chip_v6_set_chan_offset(11, offset)` did not move the carrier. Its code only retunes when a flag in the init data allows it.
 - *Temperature:* `tsen_meas` returned 0 three times. The eight detector words after it differ by up to 60 units between runs; no temperature was derived.
+
+**Loopback: the chip receives its own signal (`exp88` to `exp96`).** Transmitter and receiver on at the same time in debug mode, as the calibration code does. No other equipment is needed.
+
+- *Saturated at first (`exp88`, `exp89`).* The tone appeared at 49.2 dB whatever the receiver gain. With the receiver off it vanished, so it is an analog signal and not a digital copy; it was simply too strong. The attenuation
+  field of the tone generator is signed: values above 127 mean full power again.
+- *DC offset (`exp90`, `exp91`).* In debug mode I sat at the rail. PBUS words (4,1) and (5,1) move I and Q; `null_dc()` finds them by bisection.
+- *PBUS word (7,1) is the output gain of the transmitter (`exp92`, `exp93`, `exp96`).* The ROM function `rom_set_loopback_gain` writes it. Tone at attenuation 40, loopback in dB of an LSB, air in dBFS of the HackRF:
+
+  | Word | 0x00 | 0x04 | 0x08 | 0x20 | 0x40 | 0x0f | 0x1f | 0x7f |
+  |---|---|---|---|---|---|---|---|---|
+  | Loopback | 17.2 | 22.5 | 26.1 | 27.4 | 32.0 | 43.5 | 48.6 | 49.2 (saturated) |
+  | On the air | -78.5 | -72.8 | -68.1 | -68.0 | -61.3 | -43.3 | -37.7 | -29.8 |
+
+  Both move together, over 48 dB on the air. With words up to 0x40 the loopback is linear over the attenuator: 10 dB for 40 steps.
+- *The calibration's switches do not matter here (`exp95`).* Register 16 bit 2 and register 24 bit 7 of analog block 119 changed the level by at most 0.2 dB. Where the signal crosses from transmitter to receiver is not known.
+- *Full duplex.* The new command `y` writes one word to the tone generator and reads the ADC once in each pass of 40 CPU cycles: 4 MSa/s both ways.
+- *QAM to itself (`exp94`).* Transmitter and receiver share the oscillator, so only one gain and one delay are fitted. Four captures for each row, word 0x20 / 0x40:
+
+  | Signal | EVM | Symbol errors |
+  |---|---|---|
+  | 64-QAM, 250 kBd | 2.9 / 2.8 % | 0 of 896 / 0 of 896 |
+  | 64-QAM, 500 kBd | 5.1 / 5.0 % | 0 of 1792 / 0 of 1792 |
+  | 16-QAM, 1 MBd | 10.9 / 10.6 % | 5 of 3584 / 4 of 3584 |
+
+  A wrong symbol sequence gives more than 1000 %, so does a silent transmitter. The four EVM values of a row differ by 0.2 points at most: the error is mostly a fixed distortion and not noise.
+
+The four captures of a row send the same symbols, so the error counts are not from independent data. This is a self-test of one chip; clock errors cannot show up in it.

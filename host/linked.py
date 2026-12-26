@@ -16,4 +16,4 @@ for f in sys.argv[3:]:
         m = re.match(r'l32r (a\d+), ([0-9a-f]+)', t)
         if m: v = w(int(m[2], 16)); t = f"{m[1]}={v:#x}" + (f"<{sy[v]}>" if v in sy else '') if v is not None else t
         if not t.startswith(('memw', 'addi a1', 's32i.n a0, a1', 'l32i.n a0, a1')): o.append(t.replace('.n ', ' '))
-    print('\n==', f, ';'.join(o)[:1250])
+    print('\n==', f, ';'.join(o)[:int(__import__("os").environ.get("MAX", 1250))])
