@@ -7,6 +7,7 @@
 //   c ADDR N MODE           capture N reads of ADDR, interrupts off; binary reply
 //                           "BIN words cycles\n" + words*4 bytes
 //                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
+//   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
 //   t ADDR N REPS CYC       write the buffer to ADDR, one word every CYC cycles, REPS times,
@@ -60,6 +61,17 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) play(volatile uint32_t *reg,
   return late;
 }
 
+// Low half of each word only: twice the samples in the same buffer (7+7 bit mux format).
+static uint32_t IRAM_ATTR __attribute__((noinline)) cap_half(uint32_t reg, uint16_t *p, uint32_t n) {
+  uint16_t *e = p + n;
+  uint32_t t, ps = xt_rsil(15), c = ccount();
+  asm volatile("1: l32i %0, %2, 0\n s16i %0, %1, 0\n addi %1, %1, 2\n bne %1, %3, 1b\n"
+               : "=&a"(t), "+a"(p) : "a"(reg), "a"(e) : "memory");
+  c = ccount() - c;
+  xt_wsr_ps(ps);
+  return c;
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -87,6 +99,12 @@ static void run(char *s) {
     uint32_t c = a[2] ? cap_fast(a[0], buf, a[1]) : cap_uniform(a[0], buf, a[1]);
     Serial.printf("BIN %u %u\n", a[1], c);
     Serial.write((uint8_t *)buf, a[1] * 4);
+  } else if (!strcmp(cmd, "h")) {
+    a[1] &= ~1u;
+    if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }
+    uint32_t c = cap_half(a[0], (uint16_t *)buf, a[1]);
+    Serial.printf("BIN %u %u\n", a[1], c);
+    Serial.write((uint8_t *)buf, a[1] * 2);
   } else if (!strcmp(cmd, "s")) {
     Serial.print("OK");
     for (uint32_t i = 0; i < a[1]; i++) {

@@ -16,7 +16,7 @@ and the same word holds an attenuation. Writing that word at a fixed rate theref
 
 | Property | Measured |
 |---|---|
-| Update rate | 5 MSa/s, written by the CPU from a buffer of 7168 words that can loop |
+| Update rate | 5 MSa/s, up to 7.27 with 0.4 % late writes; written by the CPU from a buffer of 7168 words that can loop |
 | Frequency step | 78.125 kHz (80 MHz / 1024) |
 | Amplitude range | about 29 dB |
 | 16-QAM, 250 kBd | EVM 8.3 %, 1 wrong symbol in 350, with data-aided phase tracking in the receiver |
@@ -38,11 +38,13 @@ The CPU can poll the live receiver samples at `0x60009830`:
 |---|---|
 | Sample rate | 5.71 MSa/s with uniform spacing, CPU at 160 MHz |
 | Burst length | up to 7168 samples, about 1.25 ms |
-| Passband | flat to about +/-9 MHz around the channel |
+| Passband | -3 dB near +/-9.7 MHz around the channel |
 | Tuning | Wi-Fi channels 1 to 13 |
-| Gain | AGC. Fixing it through ROM functions works, but costs about 30 dB of SNR so far |
+| Gain | AGC, or held at the AGC's choice by one register bit. Held, the level follows the input within a few dB over 45 dB |
 | Image rejection | 32 to 41 dB inside the band |
 | Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |
+
+![Receiver passband](docs/img/rx_passband.png)
 
 **How we know the receiver is real.** A HackRF carrier was placed at five offsets from channel 6. The spectral peak followed it each
 time, with the same 50 kHz (20 ppm) difference between the two boards. With the carrier off, before and after, there was

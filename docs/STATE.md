@@ -7,7 +7,7 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 ## Confirmed
 - RX: `0x60009830` holds live samples, I in bits 19:10, Q in bits 9:0. 5.71 MSa/s uniform, 6.53 MSa/s unrolled.
-- Passband about +/-9 MHz. Fixed gain through PBUS debug mode works but costs about 30 dB of SNR: use the AGC.
+- Passband about +/-9 MHz. Gain: let the AGC settle, then `hold_gain()` (`0x60009a2c` bit 21).
 - `0x60009a28` is the debug source select: 10, 9 or 7 bit IQ plus status bits.
 
 - TX: `0x600005b8` works as a polar modulator at 5 MSa/s. Always leave TX through a hardware reset (`tx.Tone`).
@@ -19,15 +19,17 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - DAC register hunt in the front-end and baseband windows: negative (`exp09b`). `phy_disable_agc` does not hold the gain (`exp12`)
 
+- RX gain hold (`exp14` to `exp17`), passband with held gain (`exp18`), TX rate (`exp19`)
+
 ## Queue
-1. RX: hold the gain. Flip sweep with a stepped carrier as witness; PBUS receive settings that differ between debug and work mode
-2. TX: harmonics; faster update rate; both generators together
-3. TX: DAC register hunt in other windows (`0x60000a00`, `0x60000e00`), with bits set in pairs
-4. Mux bits 2:0 and 9:8: identify status bits (gain index?) and the third word format
-5. Double the burst: 7+7 bit format with 16-bit loads
-6. Dump engine: look for RAM changing by itself after flips
-7. Hardware IQ estimator as a narrowband detector
-8. Repeat passband and linearity with good SNR; spectrum figure for the README
+1. [building] RX: half-word capture (`h` command) with the 7+7 bit format, to double the burst
+2. RX: choose the gain directly, by writing one entry to the whole gain table
+3. TX: harmonics; tighter write loop; both generators together
+4. Mux bits 2:0 and 9:8: decode the other status bits and the third word format
+5. Dump engine: look for RAM changing by itself after flips
+6. Hardware IQ estimator as a narrowband detector
+
+Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 
 ## How to resume
 - `cd host && python campaign.py JOB` continues where `captures/JOB.jsonl` ends. `captures/STOP` stops it.

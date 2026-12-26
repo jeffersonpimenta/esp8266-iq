@@ -39,7 +39,11 @@ class Mon:
             time.sleep(0.25); self.s.reset_input_buffer(); self.s.write(b"\np\n")
             if b"rfmon1" in self.s.readline(): self.s.timeout = 3; return
         raise RuntimeError("no monitor after reset")
+    def hold_gain(self, on=True):
+        """freeze the gain the AGC has chosen (0x60009a2c bit 21); apply the signal level you want first"""
+        v = self.rd(0x60009a2c); self.wr(0x60009a2c, v | 1 << 21 if on else v & ~(1 << 21))
     def fixed_gain(self, ch=6, g=0xff):
+        """PBUS debug mode; costs about 30 dB of SNR, prefer hold_gain()"""
         self.cmd("ch", ch); self.call(0x4000737c); self.call(0x4000754c, g)
     def ping(self): return self.cmd("p")
     def rd(self, a, n=1):

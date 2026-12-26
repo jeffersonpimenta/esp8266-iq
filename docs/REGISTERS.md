@@ -25,7 +25,7 @@ Selects what `0x60009830` shows. Default `0x22`.
 | 4:3 = `00` | I in 19:10, Q in 9:0 (10 bits) | [HW] |
 | 4:3 = `01` | I in 17:9, Q in 8:0 (9 bits) | [HW] |
 | 4:3 = `1x` | I in 13:7, Q in 6:0 (7 bits) | [HW] |
-| 2:0 | Select the bits above the samples, probably receiver status | [HW], meaning [Hyp] |
+| 2:0 | Select the bits above the samples. `000`: bits 26:20 are the receiver gain index, about 1.1 dB per step. Others not decoded | [HW] |
 | 5 | No difference seen | [HW] |
 | 9:8 | With 4:3 = `00`: `01` and `11` select another word, whose bits 6:0 carry the tone | [HW], format unknown |
 | 11 | With 4:3 = `00`: constant word | [HW] |
@@ -36,9 +36,12 @@ Unmapped addresses in this window read `0xf05a55aa` [HW]. Reads of some blocks a
 
 ## RX gain
 
-[HW] ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) fixes the gain.
-`rom_pbus_workmode` (`0x40007648`) returns to normal operation. The word has about 10 bits [RE].
-This mode costs about 30 dB of SNR against the AGC [HW]; a better way to hold the gain is still open.
+- **Hold:** set `0x60009a2c` bit 21 [HW]. The receiver keeps the gain that the AGC had chosen; clear the bit to release it. Levels then follow the input
+  dB for dB and the noise floor stays constant. `Mon.hold_gain()` does this. The bit is 0 by default.
+- `0x60009b08` bit 27 also holds the gain [HW]; side effects unknown.
+- `0x60009b00` bit 23 only blanks the displayed gain index [HW].
+- **Gain table:** `0x60009e00 + 4 * index`, two words per index, write sequence controlled by `0x60009a68` [RE]. Write only as far as we can tell [HW].
+- ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) sets a chosen gain, but costs about 30 dB of SNR [HW].
 
 ## Hardware IQ estimator (base `0x60000200`)
 

@@ -13,3 +13,7 @@
 | `exp11.npz`, `exp11.json` | HackRF recordings of QPSK and 16-QAM, and the demodulated symbols |
 | `exp09b.csv` | DAC register hunt: carrier near the LO for each flipped bit |
 | `exp12.npz` | Spectrum from 2400 to 2500 MHz with the 16-QAM transmission on and off (MHz, dBFS per bin) |
+| `exp13.json` | Tone level and gain index, AGC on (`agc`), and with each bit of `0x6000982c` flipped (`force`) |
+| `exp15.json`, `exp16.json`, `exp17.json` | Gain hold candidates: tone level, floor, gain index and its share for each capture |
+| `exp18.json` | Passband (`bw`), linearity (`lin`), carrier off (`off`): level, spread, floor, clipping |
+| `exp19.json` | Transmit update rate: late writes and correlation |

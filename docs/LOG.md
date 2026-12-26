@@ -152,3 +152,40 @@ between captures and does not follow the carrier. The search for a clean fixed g
 | Image at -2.64 MHz from the LO | -72.5 dBFS per bin, 26 dB below the signal peak bin |
 
 The other strong lines are also there with the ESP off. Harmonics and frequencies outside this range have not been measured.
+
+**Gain index in the sample word (`exp13`).** With the mux at `0x20`, bits 26:20 follow the receiver gain, as they do on the ESP32. Without a strong
+signal they rest at `0x31`. With a carrier the AGC moves between `0x31` and `0x40`, and at a constant carrier the level differs by about 17 dB
+between the two: about 1.1 dB per step. The index can change within one capture. Software can therefore undo the AGC from the index.
+
+**Gain force register, negative.** On the ESP32 the force field is at offset `0x2c` of the baseband block. Flipping each bit of `0x6000982c`, the
+same offset here, did not pin the index.
+
+**Gain hold found (`exp14` to `exp17`).** `exp14` flipped the bits of 218 mapped baseband registers and watched the gain index, which rests at
+`0x31` without a signal. Six flips moved it. The first candidate, `0x60009b00` bit 23, turned out to blank the displayed index only: the AGC
+kept working (`exp15`). The level of a real carrier is the witness that counts, so the others were tested with one:
+
+| Change | HackRF +40 dB gives | Verdict |
+|---|---|---|
+| none (AGC) | level stuck near -15 dBFS from VGA 20 up | AGC |
+| `0x60009a2c` bit 21 set | +39.4 dB, floor constant at -75 dBFS | gain held |
+| `0x60009b08` bit 27 set | +39.8 dB, floor constant at -76 dBFS | gain held, side effects not checked |
+| `0x60009a64` bit 4 cleared | carrier about 40 dB weaker in one run, not in another | unclear |
+
+The hold freezes what the AGC has chosen. Repeated after a hardware reset with the same carrier, the gain came back within 1.3 dB, for three carrier
+levels (`exp17`). The index shown while holding does not identify the gain. No field that selects the gain directly was found: 255 flips in
+eight registers showed only slow drift and jumps that did not go away when the bit was restored.
+
+**Passband and linearity with the gain held (`exp18`).** This replaces the figures of `exp03`. The -3 dB points are near +/-9.7 MHz, and the level varies
+by about 5 dB inside +/-9 MHz. This includes the HackRF and the antennas. Over HackRF VGA 0 to 45 dB the level rises by 42.5 dB.
+
+**Gain table.** `set_rx_gain_testchip_50` in `libphy.a` writes the table at `0x60009e00 + 4 * index`, two words per index, with `0x60009a68` set to 30
+before the first and to `0x1e0` before the second. Reading the table back returns the unmapped pattern `0xf05a55aa`.
+
+**Transmit update rate (`exp19`).** 200 kHz wide phase signal, correlation with the ideal waveform:
+
+| MSa/s | 4.00 | 5.00 | 5.71 | 6.15 | 6.67 | 7.27 | 8.00 |
+|---|---|---|---|---|---|---|---|
+| Late writes | 0 % | 0 % | 0.02 % | 0.05 % | 0.10 % | 0.39 % | 100 % |
+| Correlation | 0.971 | 0.959 | 0.986 | 0.975 | 0.951 | 0.934 | 0.153 |
+
+The limit is the present C loop, not necessarily the hardware.
