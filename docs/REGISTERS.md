@@ -27,7 +27,7 @@ Selects what `0x60009830` shows. Default `0x22`.
 | 4:3 = `1x` | I in 13:7, Q in 6:0 (7 bits) | [HW] |
 | 2:0 | Select the bits above the samples. `000`: bits 26:20 are the receiver gain index, about 1.1 dB per step. Others not decoded | [HW] |
 | 5 | No difference seen | [HW] |
-| 9:8 | With 4:3 = `00`: `01` and `11` select another word, whose bits 6:0 carry the tone | [HW], format unknown |
+| 9:8 | Bit 8 with 4:3 = `00`: only one 7-bit component, in bits 6:0. Bit 9: no effect seen | [HW] |
 | 11 | With 4:3 = `00`: constant word | [HW] |
 
 Two other bits stop the word, which then reads 0: `0x60009b1c` bit 0 and `0x600005c8` bit 16 [HW]. They may be enables or clocks [Hyp].
