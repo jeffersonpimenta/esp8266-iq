@@ -1,0 +1,6 @@
+backup/
+captures/
+.pio/
+__pycache__/
+*.bin
+.piocore/

@@ -1,0 +1,134 @@
+// RF monitor for ESP8266 PHY exploration. ASCII commands in, "OK ..." / "ERR ..." out.
+// All numbers are hex or decimal (strtoul base 0).
+//   p                       ping
+//   r ADDR [N]              read N words
+//   w ADDR VAL              write word
+//   x ADDR A0..A9           call function at ADDR, prints return value
+//   c ADDR N MODE           capture N reads of ADDR, interrupts off; binary reply
+//                           "BIN words cycles\n" + words*4 bytes
+//                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
+//   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
+//   l N                     load N words into the buffer (binary follows the OK)
+//   t ADDR N REPS CYC       write the buffer to ADDR, one word every CYC cycles, REPS times,
+//                           interrupts off; returns the number of late writes
+//   ch N                    Wi-Fi channel
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+extern "C" {
+#include "user_interface.h"
+}
+
+static const uint32_t MAXN = 7168;
+static uint32_t buf[MAXN];
+static char line[200];
+
+static inline uint32_t ccount() { uint32_t c; asm volatile("rsr %0, ccount" : "=a"(c)); return c; }
+
+static uint32_t IRAM_ATTR __attribute__((noinline)) cap_uniform(uint32_t reg, uint32_t *p, uint32_t n) {
+  uint32_t *e = p + n, t;
+  uint32_t ps = xt_rsil(15), c = ccount();
+  asm volatile("1: l32i %0, %2, 0\n s32i %0, %1, 0\n addi %1, %1, 4\n bne %1, %3, 1b\n"
+               : "=&a"(t), "+a"(p) : "a"(reg), "a"(e) : "memory");
+  c = ccount() - c;
+  xt_wsr_ps(ps);
+  return c;
+}
+
+static uint32_t IRAM_ATTR __attribute__((noinline)) cap_fast(uint32_t reg, uint32_t *p, uint32_t n) {
+  uint32_t *e = p + (n & ~7u), t;
+  uint32_t ps = xt_rsil(15), c = ccount();
+#define S(o) " l32i %0, %2, 0\n s32i %0, %1, " #o "\n"
+  asm volatile("1:\n" S(0) S(4) S(8) S(12) S(16) S(20) S(24) S(28)
+               " addi %1, %1, 32\n bne %1, %3, 1b\n"
+               : "=&a"(t), "+a"(p) : "a"(reg), "a"(e) : "memory");
+  c = ccount() - c;
+  xt_wsr_ps(ps);
+  return c;
+}
+
+static uint32_t IRAM_ATTR __attribute__((noinline)) play(volatile uint32_t *reg, uint32_t n, uint32_t reps, uint32_t cyc) {
+  uint32_t late = 0, ps = xt_rsil(15), next = ccount() + cyc;
+  while (reps--)
+    for (uint32_t i = 0; i < n; i++) {
+      uint32_t v = buf[i];
+      if ((int32_t)(ccount() - next) > 0) late++;
+      while ((int32_t)(ccount() - next) < 0) {}
+      *reg = v;
+      next += cyc;
+    }
+  xt_wsr_ps(ps);
+  return late;
+}
+
+typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+
+static void run(char *s) {
+  uint32_t a[12] = {0};
+  char *cmd = strtok(s, " ");
+  if (!cmd) return;
+  int n = 0;
+  for (char *t; n < 12 && (t = strtok(NULL, " "));) a[n++] = strtoul(t, NULL, 0);
+  if (!strcmp(cmd, "p")) {
+    Serial.printf("OK rfmon1 heap=%u ch=%u sdk=%s\n", ESP.getFreeHeap(), wifi_get_channel(), system_get_sdk_version());
+  } else if (!strcmp(cmd, "r")) {
+    if (n < 2) a[1] = 1;
+    Serial.print("OK");
+    for (uint32_t i = 0; i < a[1]; i++) Serial.printf(" %08x", *(volatile uint32_t *)(a[0] + 4 * i));
+    Serial.println();
+  } else if (!strcmp(cmd, "w")) {
+    *(volatile uint32_t *)a[0] = a[1];
+    Serial.printf("OK %08x\n", *(volatile uint32_t *)a[0]);
+  } else if (!strcmp(cmd, "x")) {
+    uint32_t v = ((fn_t)a[0])(a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10]);
+    Serial.printf("OK %08x\n", v);
+  } else if (!strcmp(cmd, "c")) {
+    if (!a[1] || a[1] > MAXN) { Serial.println("ERR n"); return; }
+    if (a[2]) a[1] &= ~7u;
+    uint32_t c = a[2] ? cap_fast(a[0], buf, a[1]) : cap_uniform(a[0], buf, a[1]);
+    Serial.printf("BIN %u %u\n", a[1], c);
+    Serial.write((uint8_t *)buf, a[1] * 4);
+  } else if (!strcmp(cmd, "s")) {
+    Serial.print("OK");
+    for (uint32_t i = 0; i < a[1]; i++) {
+      volatile uint32_t *q = (volatile uint32_t *)(a[0] + 4 * i);
+      uint32_t lo = ~0u, hi = 0;
+      for (uint32_t k = 0; k < a[2]; k++) { uint32_t v = *q; lo &= v; hi |= v; }
+      Serial.printf(" %08x:%08x", lo, hi);
+      yield();
+    }
+    Serial.println();
+  } else if (!strcmp(cmd, "l")) {
+    if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }
+    Serial.println("OK");
+    Serial.setTimeout(2000);
+    size_t got = Serial.readBytes((char *)buf, a[0] * 4);
+    Serial.printf(got == a[0] * 4 ? "OK %u\n" : "ERR short %u\n", got);
+  } else if (!strcmp(cmd, "t")) {
+    // stay well below the hardware watchdog period
+    if (!a[1] || a[1] > MAXN || (uint64_t)a[1] * a[2] * a[3] > 320000000ull) { Serial.println("ERR range"); return; }
+    Serial.printf("OK %u\n", play((volatile uint32_t *)a[0], a[1], a[2], a[3]));
+  } else if (!strcmp(cmd, "ch")) {
+    Serial.printf("OK %u\n", wifi_set_channel(a[0]));
+  } else Serial.println("ERR cmd");
+}
+
+void setup() {
+  Serial.setRxBufferSize(1024);
+  Serial.begin(921600);
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.disconnect();
+  wifi_set_sleep_type(NONE_SLEEP_T);
+  wifi_promiscuous_enable(1);   // keeps the receiver on without an AP
+  wifi_set_channel(6);
+  Serial.println("\nREADY");
+}
+
+void loop() {
+  static size_t n = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n') { line[n] = 0; n = 0; run(line); }
+    else if (c != '\r' && n < sizeof(line) - 1) line[n++] = c;
+  }
+}
