@@ -20,7 +20,8 @@ def feat(w):
 def job_readmap(m):
     """read-only: constant and changing bits of each peripheral word, 16 words at a time"""
     skip = {0x60000000, 0x60000f00}                            # UART FIFOs
-    for base, end in ((0x60000000, 0x60010000), (0x3ff00000, 0x3ff30000)):
+    # Pages the SDK uses. Above 0x60002000 every second 64-byte block hangs the chip, so no blind sweep there.
+    for base, end in ((0x60000000, 0x60002000), (0x60009000, 0x6000b000), (0x3ff00000, 0x3ff01000), (0x3ff20000, 0x3ff22000)):
         for a in range(base, end, 64):
             if a not in skip: yield hex(a), lambda a=a: m.scan(a, 16, 60)
 
@@ -42,7 +43,7 @@ def run(name):
         for l in open(path):
             try: done.add(json.loads(l)["k"])
             except ValueError: pass                            # torn last line
-    m = Mon(); m.reset(); m.fixed_gain(); t0 = time.time(); n = bad = streak = 0
+    m = Mon(); m.reset(); m.s.timeout = 0.7; m.fixed_gain(); t0 = time.time(); n = bad = streak = 0
     with open(path, "a") as f:
         for k, fn in globals()["job_" + name](m):
             if os.path.exists(os.path.join(CAP, "STOP")): print("STOP file"); return
@@ -51,7 +52,7 @@ def run(name):
             except (RuntimeError, ValueError, IndexError) as e:
                 r = dict(k=k, err=str(e)[:200]); bad += 1; streak += 1
                 if streak > 25: raise RuntimeError("25 failures in a row")
-                m.reset(); m.fixed_gain()
+                m.reset(); m.s.timeout = 0.7; m.fixed_gain()
             f.write(json.dumps(r) + "\n"); f.flush(); n += 1
             if n % 100 == 0:
                 json.dump(dict(job=name, at=k, n=n, bad=bad, s=time.time() - t0, time=time.ctime()),

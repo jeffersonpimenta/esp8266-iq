@@ -1,34 +1,91 @@
-# ESP8266 raw IQ exploration
+# esp8266-iq
 
-Can the ESP8266EX be used as a crude 2.4 GHz SDR, as ESP-SDR and ESPIQ do for the ESP32 family?
+Raw IQ reception on the ESP8266EX, through an undocumented baseband register.
 
-**Status:** RX works. Register `0x60009830` exposes live 10-bit I and Q, polled by the CPU at 5.7 MSa/s, confirmed with a
-HackRF carrier at five offsets. Gain can be fixed. Captures are bursts of up to 7168 samples. TX is not tested.
+The ESP32 family has several raw-IQ projects. We found none for the older ESP8266, so this repository explores that chip:
+what works, how it was found, and what failed.
 
-- [docs/STATE.md](docs/STATE.md): current state and queue
-- [docs/LOG.md](docs/LOG.md): what was tried, including failures
-- [docs/REGISTERS.md](docs/REGISTERS.md): register notes with evidence tags
-- `firmware/`: serial RF monitor (peek, poke, call, capture, paced writes)
-- `host/`: Python control, HackRF binding, experiments
+> **Status: research in progress.** RX works in short bursts. TX has not been tested. Tested on one board only.
 
-## Build and flash
+## Result so far
 
-Back up the flash first: `esptool --port COM13 read-flash 0 0x400000 backup/flash_original.bin`.
-The backup can contain Wi-Fi credentials, so `backup/` is ignored by git.
+The CPU can poll the live receiver samples at `0x60009830`:
 
-```sh
-cd firmware
-PLATFORMIO_CORE_DIR=../.piocore pio run          # isolated: see the log for why
-esptool --port COM13 write-flash 0 .pio/build/esp8266/firmware.bin
-cd ../host && python exp01_adc_tone.py
+```
+ 31           20 19                10 9                  0
+┌───────────────┬────────────────────┬────────────────────┐
+│ other bits    │  I (10-bit signed) │  Q (10-bit signed) │
+└───────────────┴────────────────────┴────────────────────┘
 ```
 
-## RF safety
+| Property | Measured |
+|---|---|
+| Sample rate | 5.71 MSa/s with uniform spacing, CPU at 160 MHz |
+| Burst length | up to 7168 samples, about 1.25 ms |
+| Passband | flat to about +/-9 MHz around the channel |
+| Tuning | Wi-Fi channels 1 to 13 |
+| Gain | AGC, or fixed through ROM functions |
 
-The HackRF transmits at low gain with its amplifier off. For a cabled setup use at least 60 dB of attenuation.
+**How we know it is real.** A HackRF carrier was placed at five offsets from channel 6. The spectral peak followed it each
+time, with the same 50 kHz (20 ppm) difference between the two boards. With the carrier off, before and after, there was
+no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
+
+## Limits
+
+- **Aliasing.** The passband is wider than the sample rate, so signals beyond +/-2.86 MHz fold into the spectrum.
+- **Bursts only.** Interrupts are off during a capture, and the samples then go out over the UART.
+- **No absolute power calibration.** Levels are in dBFS.
+
+## Quick start
+
+You need an ESP8266 board with 4 MB of flash, [PlatformIO](https://platformio.org), esptool and Python 3.
+The experiments that use a signal source also need a HackRF One and libhackrf.
+
+```sh
+# 1. Back up your flash. The backup can contain Wi-Fi credentials: do not publish it.
+esptool --port PORT read-flash 0 0x400000 backup/flash_original.bin
+
+# 2. Build and flash the monitor. This overwrites the firmware on the board.
+cd firmware
+PLATFORMIO_CORE_DIR=../.piocore pio run
+esptool --port PORT write-flash 0 .pio/build/esp8266/firmware.bin
+
+# 3. Capture
+cd ../host
+pip install -r ../requirements.txt
+python -c "from rfmon import *; m = Mon(); w, fs = m.cap(ADC, 4096); print(fs, iq(w)[:8])"
+```
+
+Set `RFMON_PORT` if you have more than one USB serial port. `PLATFORMIO_CORE_DIR` keeps this build apart from a shared
+PlatformIO installation, where it can replace the esptool used for ESP32 projects.
+
+`host/hackrf.py` looks for `hackrf-0.dll` in a Windows radioconda installation. Other systems need a change there.
+
+## Contents
+
+| Path | Content |
+|---|---|
+| [docs/REGISTERS.md](docs/REGISTERS.md) | Registers and ROM functions, each with an evidence tag |
+| [docs/METHOD.md](docs/METHOD.md) | How the register was found and how claims are tested |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | Serial commands of the monitor firmware |
+| [docs/LOG.md](docs/LOG.md) | Lab log, including failures |
+| [docs/STATE.md](docs/STATE.md) | Current state and open questions |
+| `firmware/` | RF monitor: peek, poke, call, capture, paced writes |
+| `host/` | Python control, HackRF binding, experiments, sweep runner |
+| `data/` | Results behind the numbers in the log |
+
+## Safety and legal
+
+The monitor can write any register and call any function, so it can crash the board, erase its flash or switch the
+transmitter on. Follow your local radio rules, and use a shielded or cabled setup for transmit tests. For a cabled
+setup, put at least 60 dB of attenuation between the boards.
 
 ## Prior work
 
-[ESP-SDR](https://github.com/ESPARGOS/esp-sdr), [ESPIQ](https://github.com/Andste82/espiq),
-[eSpDR](https://github.com/h0m3us3r/eSpDR), [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx),
-[zsdr](https://github.com/cyber-murmel/zsdr). None of them supports the ESP8266.
+This project started from the ESP32 findings of [ESP-SDR](https://github.com/ESPARGOS/esp-sdr),
+[ESPIQ](https://github.com/Andste82/espiq), [eSpDR](https://github.com/h0m3us3r/eSpDR),
+[esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx) and [zsdr](https://github.com/cyber-murmel/zsdr).
+No code was copied from them.
+
+This project is not affiliated with Espressif. Parts of the code and documentation were written with an AI assistant
+(Claude), and the measurements were made on real hardware.

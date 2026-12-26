@@ -1,12 +1,21 @@
 """Host side of the RF monitor."""
 import os, re, subprocess, time
 import numpy as np, serial
+from serial.tools import list_ports
 
 ELF = os.path.join(os.path.dirname(__file__), "../firmware/.pio/build/esp8266/firmware.elf")
 NM = os.path.expanduser("~/.platformio/packages/toolchain-xtensa/bin/xtensa-lx106-elf-nm.exe")
 
+def find_port():
+    """RFMON_PORT, or the only USB serial port present"""
+    if os.environ.get("RFMON_PORT"): return os.environ["RFMON_PORT"]
+    p = [x.device for x in list_ports.comports() if x.vid]
+    if len(p) != 1: raise RuntimeError(f"set RFMON_PORT; USB serial ports found: {p}")
+    return p[0]
+
 class Mon:
-    def __init__(self, port="COM13"):
+    def __init__(self, port=None):
+        port = port or find_port()
         s = self.s = serial.Serial(baudrate=921600, timeout=2)
         s.port, s.dtr, s.rts = port, False, False
         s.open()

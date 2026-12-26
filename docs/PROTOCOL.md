@@ -1,0 +1,19 @@
+# Monitor serial protocol
+
+921600 baud, 8N1. Commands are ASCII lines ending in `\n`. Numbers are decimal or `0x` hex.
+Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives no reply, and the board restarts.
+
+| Command | Action | Reply |
+|---|---|---|
+| `p` | Ping | `OK rfmon1 heap=.. ch=.. sdk=..` |
+| `r ADDR [N]` | Read N words | `OK` and N hex words |
+| `w ADDR VAL` | Write a word | `OK` and the value read back |
+| `x ADDR A0 .. A9` | Call a function with up to 10 arguments | `OK` and the return value |
+| `s ADDR WORDS READS` | AND and OR of repeated reads | `OK` and `and:or` for each word |
+| `c ADDR N MODE` | Read ADDR N times with interrupts off. Mode 0 is uniform, mode 1 is unrolled and faster | `BIN words cycles`, then the words, little endian |
+| `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
+| `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |
+| `ch N` | Select a Wi-Fi channel | `OK 1` |
+
+The buffer holds 7168 words. The sample rate of a capture is `160e6 * words / cycles`.
+`l` and `t` have not been tested on hardware yet.

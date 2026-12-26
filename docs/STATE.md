@@ -11,16 +11,17 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 ## Queue
 1. [running] `campaign.py readmap flip`: register map, then single bit flips with the ADC word as witness
-2. Rank flips by effect: muxes, sample format, decimation, gain, clocks
-3. TX: tone generator with the HackRF receiving; frequency and attenuation scale; `play()` modulation
-4. TX: look for a direct DAC register like the ESP32's `0x600050d0`
-5. Dump engine: look for RAM changing by itself after flips
-6. Hardware IQ estimator as a narrowband detector
-7. Better capture: faster loop, timing proof, continuous decimated stream over UART
+2. Check first: `0x60009800` bit 5, which changed the constant bits of the ADC word in one capture
+3. Rank flips by effect: muxes, sample format, decimation, gain, clocks
+4. TX: tone generator with the HackRF receiving; frequency and attenuation scale; `play()` modulation
+5. TX: look for a direct DAC register like the ESP32's `0x600050d0`
+6. Dump engine: look for RAM changing by itself after flips
+7. Hardware IQ estimator as a narrowband detector
+8. Better capture: faster loop, timing proof, continuous decimated stream over UART
 
 ## How to resume
 - `cd host && python campaign.py JOB` continues where `captures/JOB.jsonl` ends. `captures/STOP` stops it.
-- One process at a time may use COM13 and the HackRF.
+- One process at a time may use the serial port and the HackRF.
 - Never kill `hackrf_transfer`; use `host/hackrf.py`.
 - Build only with `PLATFORMIO_CORE_DIR` set to `.piocore`.
 
