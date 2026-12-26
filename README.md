@@ -2,9 +2,10 @@
 
 Can the ESP8266EX be used as a crude 2.4 GHz SDR, as ESP-SDR and ESPIQ do for the ESP32 family?
 
-**Status:** one register, `0x60009830`, appears to expose live receiver samples (2 x 10 bits). The CPU can poll it at
-5.7 MSa/s. A HackRF carrier shows up at one tested offset; confirmation at more offsets is pending. TX is not tested.
+**Status:** RX works. Register `0x60009830` exposes live 10-bit I and Q, polled by the CPU at 5.7 MSa/s, confirmed with a
+HackRF carrier at five offsets. Gain can be fixed. Captures are bursts of up to 7168 samples. TX is not tested.
 
+- [docs/STATE.md](docs/STATE.md): current state and queue
 - [docs/LOG.md](docs/LOG.md): what was tried, including failures
 - [docs/REGISTERS.md](docs/REGISTERS.md): register notes with evidence tags
 - `firmware/`: serial RF monitor (peek, poke, call, capture, paced writes)

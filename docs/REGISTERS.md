@@ -13,7 +13,13 @@ Undocumented by Espressif. Register names are ours. Evidence tags:
 - [RE] `get_adc_rand` in `libphy.a` reads this address four times and keeps bits 1:0 and 9:8 of each read as random bits.
   This is what led us to the register.
 - [HW] Bits 19:0 change between consecutive reads. Bit 29 reads as 1. The other bits read as 0 in the first capture.
-- [Hyp] Bits 9:0 and 19:10 are two signed 10-bit samples, the layout ESP-SDR and ESPIQ report for the ESP32 dump word.
+- [HW] Bits 19:10 are I and bits 9:0 are Q, both signed. Proven with a HackRF carrier at five offsets (`exp01`).
+- [HW] The passband is about +/-9 MHz, set by the analog filter; polling is slower than that, so signals fold.
+
+## RX gain
+
+[HW] ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) fixes the gain.
+`rom_pbus_workmode` (`0x40007648`) returns to normal operation. The word has about 10 bits [RE].
 
 ## Hardware IQ estimator (base `0x60000200`)
 

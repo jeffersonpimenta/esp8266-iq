@@ -22,6 +22,16 @@ class Mon:
         r = self.s.readline().decode("latin1").strip()
         if not r.startswith(("OK", "BIN")): raise RuntimeError(f"{a} -> {r!r}")
         return r
+    def reset(self):
+        """pulse EN through RTS and wait for the monitor"""
+        self.s.dtr = False; self.s.rts = True; time.sleep(0.1); self.s.rts = False
+        self.s.timeout = 0.4
+        for _ in range(20):
+            time.sleep(0.25); self.s.reset_input_buffer(); self.s.write(b"\np\n")
+            if b"rfmon1" in self.s.readline(): self.s.timeout = 3; return
+        raise RuntimeError("no monitor after reset")
+    def fixed_gain(self, ch=6, g=0xff):
+        self.cmd("ch", ch); self.call(0x4000737c); self.call(0x4000754c, g)
     def ping(self): return self.cmd("p")
     def rd(self, a, n=1):
         v = [int(x, 16) for x in self.cmd("r", hex(a), n).split()[1:]]
@@ -52,9 +62,9 @@ class Mon:
 ADC = 0x60009830
 
 def iq(w):
-    """word -> complex: low 10 bits + 1j * next 10 bits, both signed"""
+    """word -> complex: I is bits 19:10, Q is bits 9:0, both signed (exp01 fixed the order)"""
     s = lambda v: ((v.astype(np.int32) & 0x3ff) ^ 0x200) - 0x200
-    return s(w) + 1j * s(w >> 10)
+    return s(w >> 10) + 1j * s(w)
 
 def spec(x, fs):
     """windowed spectrum, dBFS (full scale 512), DC removed"""
