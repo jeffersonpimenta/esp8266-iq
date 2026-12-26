@@ -89,3 +89,7 @@ No code was copied from them.
 
 This project is not affiliated with Espressif. Parts of the code and documentation were written with an AI assistant
 (Claude), and the measurements were made on real hardware.
+
+## License
+
+[MIT](LICENSE)
