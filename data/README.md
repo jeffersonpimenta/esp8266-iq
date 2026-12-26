@@ -32,3 +32,4 @@
 | `exp37.json`, `exp38.json` | Hardware correlator: raw accumulators, frequency response, scans |
 | `exp39.json` | Continuous stream: carrier phase statistics, QPSK errors, delay of each block |
 | `exp40.json` | Mux bits 9:8: bit fields that carry the tone |
+| `exp41.json`, `exp42.json`, `exp43.json` | Stream rate limits, UART speeds, 40 s run |

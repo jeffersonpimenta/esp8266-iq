@@ -322,3 +322,10 @@ samples (47 us) every 50 us, and each result goes out over the UART as two 16-bi
 
 **Mux bits 9:8 (`exp40`).** Eight mux values with a carrier. Bit 9 changes nothing visible. Bit 8 changes the word only when bits 4:3 are 00: bits 6:0 then hold one 7-bit component of the
 signal (carrier 56 dB above the median bin) and all other bits were constant in the capture. With one component only, this format is of no use for IQ.
+
+**Faster and longer streams (`exp41` to `exp43`).** At 921600 baud the stream works up to 23 kSa/s; at 25 kSa/s nearly every start is late. The new command `b` changes the UART speed. A 200 kB
+pseudo random block arrives without an error at 921600, 1200000 and 1500000 baud. At 1843200 and 2000000 nothing arrives; the USB bridge of this board is the likely limit. At 1.5 Mbaud the stream reaches
+36.7 kSa/s. The firmware now waits for an unfinished integration instead of sending a partial sum.
+
+A 40 s run at 36.7 kSa/s delivered all 1,469,912 samples. 181 starts were late, 699 integrations had to be waited for, and 1066 phase steps were larger than 20 degrees
+(0.07 %; Wi-Fi traffic in the band is a possible cause). Negative tuning works: with the carrier at -2.5 MHz the level is 5179 there and 63 at +2.5 MHz, 38 dB lower.

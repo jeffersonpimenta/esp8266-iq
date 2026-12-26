@@ -40,9 +40,18 @@ class Mon:
         r = self.s.readline().decode("latin1").strip()
         if not r.startswith(("OK", "BIN")): raise RuntimeError(f"{a} -> {r!r}")
         return r
+    def baud(self, rate):
+        """change the UART speed on both sides; reset() goes back to 921600"""
+        self.cmd("b", rate); time.sleep(.02); self.s.baudrate = rate; time.sleep(.05); self.s.reset_input_buffer()
+    def link_errors(self, n=200000):
+        """bytes missing and bytes wrong in a pseudo random test block"""
+        x = 1; ref = np.empty(n, np.uint8)
+        for i in range(n): x ^= x << 13 & 0xffffffff; x ^= x >> 17; x ^= x << 5 & 0xffffffff; ref[i] = x & 255
+        t = self.s.timeout; self.s.timeout = 1 + 10 * n / self.s.baudrate; self.s.write(f"e {n}\n".encode()); d = np.frombuffer(self.s.read(n), np.uint8); self.s.timeout = t
+        return n - len(d), int((d != ref[:len(d)]).sum())
     def reset(self):
         """pulse EN through RTS and wait for the monitor"""
-        self.s.dtr = False; self.s.rts = True; time.sleep(0.1); self.s.rts = False
+        self.s.baudrate = 921600; self.s.dtr = False; self.s.rts = True; time.sleep(0.1); self.s.rts = False
         self.s.timeout = 0.4
         for _ in range(20):
             time.sleep(0.25); self.s.reset_input_buffer(); self.s.write(b"\np\n")
@@ -89,7 +98,7 @@ class Mon:
         """write words to register a as fast as possible; returns CPU cycles per word"""
         n = self.load(words); return int(self.cmd("u", hex(a), n, reps).split()[1]) / n
     def stream(self, f, fs=20000, seconds=1.0, shift=10):
-        """continuous narrowband IQ around f Hz from the channel centre (rounded to 78.125 kHz, f >= 0); returns samples, (late starts, unfinished integrations)"""
+        """continuous narrowband IQ around f Hz from the channel centre (rounded to 78.125 kHz, either sign); returns samples, (late starts, unfinished integrations)"""
         self.wr(0x600005b8, 1 << 18 | round(f / 78125) & 0x3ff); cyc = round(160e6 / fs); n = int(seconds * fs); old = self.s.timeout
         self.s.reset_input_buffer(); self.s.timeout = seconds + 2
         self.s.write(f"n {cyc // 4 - 120} {cyc} {n} {shift}\n".encode()); d = self.s.read(4 * n); r = self.s.readline(); self.s.timeout = old; self.wr(0x600005b8, 0)

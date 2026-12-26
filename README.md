@@ -5,7 +5,7 @@ Raw IQ on the ESP8266EX through undocumented registers: receive bursts, and tran
 The ESP32 family has several raw-IQ projects. We found none for the older ESP8266, so this repository explores that chip:
 what works, how it was found, and what failed.
 
-> **Status: research in progress.** RX works in short wideband bursts, or as a continuous 20 kSa/s stream. TX works as a polar modulator, shown with 16-QAM and 64-QAM. Tested on one board only.
+> **Status: research in progress.** RX works in short wideband bursts, or as a continuous narrowband stream (up to 36.7 kSa/s). TX works as a polar modulator, shown with 16-QAM and 64-QAM. Tested on one board only.
 
 ## Transmit
 
@@ -44,7 +44,7 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Tuning | Wi-Fi channels 1 to 13 |
 | 64-QAM, 2 MBd | EVM 5.9 %, no wrong symbol in 2016, no equaliser |
 | Gain | AGC, held at the AGC's choice by one register bit, or set directly over more than 60 dB (`host/gain.py`) |
-| Continuous stream | 20 kSa/s complex over the UART, tunable in the passband in 78 kHz steps; 24,000 QPSK symbols in a row without an error (`Mon.stream`) |
+| Continuous stream | 23 kSa/s complex over the UART at 921600 baud, 36.7 kSa/s at 1.5 Mbaud, tunable in the passband in 78 kHz steps; 24,000 QPSK symbols in a row without an error (`Mon.stream`) |
 | Hardware correlator | 40 MSa/s, tuned by the tone generator: spectrum scan of the whole passband without aliasing (`host/hwscan.py`) |
 | Image rejection | 32 to 41 dB inside the band |
 | Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |
@@ -61,7 +61,7 @@ no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 
 - **Aliasing.** The passband is wider than the sample rate, so signals beyond +/-2.86 MHz fold into the spectrum.
 - **Wideband reception is in bursts.** Interrupts are off during a capture, and the samples then go out over the UART.
-  Only the 20 kSa/s stream is continuous, and an interrupt can spoil a sample now and then (4 of 120,000 in our test).
+  Only the narrowband stream is continuous. About 0.07 % of its samples showed a phase jump in a 40 s test.
 - **Emissions only partly checked.** Between 2400 and 2500 MHz the largest extra component is the LO leak, 28.5 dB below the signal.
   The second harmonic is about 60 dB down, uncalibrated. Other bands have not been measured.
 - **No absolute power calibration.** Levels are in dBFS.

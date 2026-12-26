@@ -36,12 +36,13 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Mux bits 9:8 (`exp40`): nothing useful
 
+- Stream at 36.7 kSa/s and 1.5 Mbaud, 40 s without loss (`exp41` to `exp43`)
+
 ## Queue
-1. Faster stream: shorter integrations, UART at 2 Mbaud or more, smaller samples
-2. Continuous transmission of data from the host while it is sent (double buffer)
-3. Demodulate on the chip (for example FSK or OOK from the correlator), without the PC
-4. AGC state and gain index at the same instant (mux selectors 0 and 2), use as a signal trigger
-5. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
+1. [running] Continuous transmission of data from the host while it is sent (double buffer)
+2. Demodulate on the chip (for example FSK or OOK from the correlator), without the PC
+3. AGC state and gain index at the same instant (mux selectors 0 and 2), use as a signal trigger
+4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation); a second board
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 
