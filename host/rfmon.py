@@ -88,6 +88,13 @@ class Mon:
     def play_free(self, a, words, reps=1):
         """write words to register a as fast as possible; returns CPU cycles per word"""
         n = self.load(words); return int(self.cmd("u", hex(a), n, reps).split()[1]) / n
+    def stream(self, f, fs=20000, seconds=1.0, shift=10):
+        """continuous narrowband IQ around f Hz from the channel centre (rounded to 78.125 kHz, f >= 0); returns samples, (late starts, unfinished integrations)"""
+        self.wr(0x600005b8, 1 << 18 | round(f / 78125) & 0x3ff); cyc = round(160e6 / fs); n = int(seconds * fs); old = self.s.timeout
+        self.s.reset_input_buffer(); self.s.timeout = seconds + 2
+        self.s.write(f"n {cyc // 4 - 120} {cyc} {n} {shift}\n".encode()); d = self.s.read(4 * n); r = self.s.readline(); self.s.timeout = old; self.wr(0x600005b8, 0)
+        if len(d) != 4 * n or not r.startswith(b"OK"): raise RuntimeError(("stream", len(d), r))
+        v = np.frombuffer(d, "<i2"); return v[0::2] + 1j * v[1::2], tuple(map(int, r.split()[1:]))
     def cap(self, a, n=4096, mode=0):
         """returns (uint32 samples, sample rate in Hz at 160 MHz CPU)"""
         _, w, c = self.cmd("c", hex(a), n, mode).split()

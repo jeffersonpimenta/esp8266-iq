@@ -12,6 +12,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `s ADDR WORDS READS` | AND and OR of repeated reads | `OK` and `and:or` for each word |
 | `c ADDR N MODE` | Read ADDR N times with interrupts off. Mode 0 is uniform, mode 1 is unrolled and faster | `BIN words cycles`, then the words, little endian |
 | `u ADDR N REPS` | Write the loaded buffer to ADDR without pacing. N x REPS up to 10,000,000 | `OK cycles` for the last pass |
+| `n LEN CYC COUNT SHIFT` | Continuous narrowband stream: integrate LEN samples of 40 MSa/s every CYC CPU cycles, COUNT times. Set `T1` first | COUNT x int16 I, Q, then `OK late unfinished` |
 | `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |

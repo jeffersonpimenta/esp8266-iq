@@ -8,6 +8,7 @@
 //                           "BIN words cycles\n" + words*4 bytes
 //                           MODE 0: uniform loop. MODE 1: 8x unrolled (faster, not uniform)
 //   u ADDR N REPS           write the loaded buffer to ADDR without pacing, returns cycles per pass
+//   n LEN CYC COUNT SHIFT   narrowband stream from the I/Q estimator: COUNT x int16 I, Q, then "OK late"
 //   h ADDR N                like c, but keeps bits 15:0 only, up to 14336 samples of 2 bytes
 //   s ADDR WORDS READS      per word: AND and OR over READS reads (finds live bits)
 //   l N                     load N words into the buffer (binary follows the OK)
@@ -88,6 +89,29 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) cap_half(uint32_t reg, uint1
   return c;
 }
 
+// Narrowband stream: the I/Q estimator mixes with tone generator T1 and integrates len samples of 40 MSa/s, every cyc cycles.
+// Sends count pairs of int16 (a+d, b-c) >> shift, then the numbers of late starts and unfinished integrations.
+static void stream(uint32_t len, uint32_t cyc, uint32_t count, uint32_t shift) {
+  volatile uint32_t *ctl = (volatile uint32_t *)0x6000057c;
+  volatile int32_t *acc = (volatile int32_t *)0x60000580;
+  const uint32_t idle = (*ctl & 0x7ffe0000u) | len << 2;  // bit 1 low clears the accumulators, bits 1:0 = 3 start
+  uint32_t late = 0, unfinished = 0, next = ccount() + cyc;
+  *ctl = idle; *ctl = idle | 3;
+  for (uint32_t i = 0; i < count; i++) {
+    while ((int32_t)(ccount() - next) < 0) {}
+    if (ccount() - next > cyc / 20) late++;
+    if (!(*ctl >> 31)) unfinished++;
+    int32_t a = acc[0], b = acc[1], c = acc[2], d = acc[3];
+    *ctl = idle; *ctl = idle | 3;
+    next += cyc;
+    int16_t v[2] = {(int16_t)((a + d) >> shift), (int16_t)((b - c) >> shift)};
+    Serial.write((uint8_t *)v, 4);
+    if (!(i & 255)) ESP.wdtFeed();
+  }
+  *ctl = idle;
+  Serial.printf("OK %u %u\n", late, unfinished);
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -118,6 +142,9 @@ static void run(char *s) {
   } else if (!strcmp(cmd, "u")) {
     if (!a[1] || a[1] > MAXN || !a[2] || (uint64_t)a[1] * a[2] > 10000000) { Serial.println("ERR n"); return; }
     Serial.printf("OK %u\n", play_free(a[0], buf, a[1], a[2]));
+  } else if (!strcmp(cmd, "n")) {
+    if (!a[0] || a[0] > 32767 || a[1] < a[0] * 4 + 400 || a[3] > 31) { Serial.println("ERR range"); return; }
+    stream(a[0], a[1], a[2], a[3]);
   } else if (!strcmp(cmd, "h")) {
     a[1] &= ~1u;
     if (!a[1] || a[1] > 2 * MAXN) { Serial.println("ERR n"); return; }

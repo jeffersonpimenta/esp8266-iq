@@ -309,3 +309,13 @@ The transmit path was off.
 **Its sample rate is 40 MSa/s (`exp38`).** Moving the carrier around the `T1` frequency gives a sinc response. The first nulls are about 9.8 kHz from the peak at length 4096 and
 about 2.4 kHz at 16384. 40 MHz / 4096 = 9.77 kHz and 40 MHz / 16384 = 2.44 kHz. So the estimator does not suffer from the aliasing of the CPU loop. `hwscan.py` steps `T1` and scans
 the band: carriers at +6.25 and -5.0 MHz appeared in the right bins, at least 30 dB above every other bin, and disappeared with the HackRF off. The bin at 0 MHz is the DC offset.
+
+**Continuous narrowband reception (`exp39`).** The new firmware command `n` uses the correlator as a down-converter: `T1` is the local oscillator, the estimator integrates 1880
+samples (47 us) every 50 us, and each result goes out over the UART as two 16-bit numbers. 20 kSa/s without a time limit in principle; tested for 6 s at a time.
+
+1. *Frozen values.* The first version toggled bit 0 of `0x6000057c` only and sent the same number 120,000 times. Setting bit 1 to 0 is what clears the accumulators and bit 31.
+2. *Overflow.* With a shift of 8 bits the strong carrier wrapped around in 16 bits. 10 bits are right for this level.
+3. *Result.* Carrier level 10,245 against 17 with the HackRF off: 56 dB. 3 of 120,000 starts were late and 4 integrations unfinished, probably because of interrupts. An
+   unfinished one gives a wrong sample; the largest phase step was 163 degrees, the RMS step 1.3 degrees.
+4. *QPSK, 4 kBd, 6 s:* 24,000 symbols in a row, none wrong, EVM 8.1 % (worst 16 ms block 28 %). Frequency, delay and gain are fitted for each block of 64 symbols, with
+   the known symbols. The wrong sequence gives 241 %. The delay moved by 2.5 samples in 6 s, which is 21 ppm: the known clock difference of the two boards.

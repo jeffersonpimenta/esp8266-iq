@@ -5,7 +5,7 @@ Raw IQ on the ESP8266EX through undocumented registers: receive bursts, and tran
 The ESP32 family has several raw-IQ projects. We found none for the older ESP8266, so this repository explores that chip:
 what works, how it was found, and what failed.
 
-> **Status: research in progress.** RX works in short bursts. TX works as a polar modulator, shown with 16-QAM and 64-QAM. Tested on one board only.
+> **Status: research in progress.** RX works in short wideband bursts, or as a continuous 20 kSa/s stream. TX works as a polar modulator, shown with 16-QAM and 64-QAM. Tested on one board only.
 
 ## Transmit
 
@@ -44,6 +44,7 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Tuning | Wi-Fi channels 1 to 13 |
 | 64-QAM, 2 MBd | EVM 5.9 %, no wrong symbol in 2016, no equaliser |
 | Gain | AGC, held at the AGC's choice by one register bit, or set directly over more than 60 dB (`host/gain.py`) |
+| Continuous stream | 20 kSa/s complex over the UART, tunable in the passband in 78 kHz steps; 24,000 QPSK symbols in a row without an error (`Mon.stream`) |
 | Hardware correlator | 40 MSa/s, tuned by the tone generator: spectrum scan of the whole passband without aliasing (`host/hwscan.py`) |
 | Image rejection | 32 to 41 dB inside the band |
 | Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |

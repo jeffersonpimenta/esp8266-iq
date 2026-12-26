@@ -30,3 +30,4 @@
 | `exp35.json` | QAM received by the ESP8266: EVM, errors, received symbols |
 | `exp36.json` | Bits 31:20 for each mux selector: duty, toggles and most frequent values |
 | `exp37.json`, `exp38.json` | Hardware correlator: raw accumulators, frequency response, scans |
+| `exp39.json` | Continuous stream: carrier phase statistics, QPSK errors, delay of each block |
