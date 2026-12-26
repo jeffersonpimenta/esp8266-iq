@@ -198,3 +198,23 @@ Phase steps between blocks of 256 samples stay below 5 degrees, so no samples ar
 floor of the captures without Wi-Fi traffic stayed between -64.3 and -62.1 dBFS, while the carrier wandered between about -12 and -23 dBFS. In earlier runs the floor
 moved with the gain (-57, -64 and -74 dBFS for three held states). This points to a constant gain and a changing path over the air. A cabled test is needed to prove it.
 Captures with Wi-Fi traffic can show the carrier up to 11 dB off.
+
+**Second harmonic (`exp22`).** With a tone at the LO + 2.5 MHz a line appears at twice its frequency, and it moves when the tone moves. It reads 30.7 dB below
+the fundamental, with 30 dB more gain set in the HackRF: about 60 dB down, not calibrated between the bands. Distortion inside the HackRF is not excluded.
+
+**Direct gain control (`exp23` to `exp27`).** The idea: if all entries of the AGC's gain table are the same, the AGC can do what it likes. The entry layout was read
+from `set_rx_gain_testchip_50`.
+
+1. *First try.* All 128 entries got one gain word and DC words at their middle. The noise floor became constant for each word (-81, -77, -70, -63 dBFS)
+   while the displayed index kept changing. From word `0x0f8` up the DC offset saturated the output at 227.
+2. *DC words (`exp24`).* The four 9-bit fields are coarse I, fine I, coarse Q and fine Q offsets.
+3. *Calibration that got stuck.* The first bisection ended at the limits for most words, and even gain 0 stayed saturated. The receiver takes over an
+   entry only when the index changes, and a saturated receiver keeps its index. `wifi_set_channel` forces a reload; ten other register and function
+   actions were tried, and none of the others did so in a useful way.
+4. *Calibration that works (`exp25`).* With the reload, all seven gain words converge to nearly the same DC words, about (223, 258, 246, 256) on this board.
+5. *Poor SNR, explained (`exp26`).* These words gave about 23 dB where the held AGC gives much more. Bits 14:12, which the ROM function does not
+   reach, are the front end. With the same carrier the SNR goes from 6 dB (bits 14:12 = 0) to 40 dB (7). The held AGC gave 39 dB.
+6. *Linearity (`exp27`).* Words `0x7000` and `0x7008` give 0.955 dB per dB of HackRF VGA over 45 dB. The held AGC gave 0.94 with the same source, so part of the
+   deviation is likely the HackRF's. `0x7038` and `0x7078` saturate at the strong end.
+
+This also explains why PBUS debug mode was poor: its gain function never switched the front end on.

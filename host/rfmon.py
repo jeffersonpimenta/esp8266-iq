@@ -59,6 +59,13 @@ class Mon:
         v = [int(x, 16) for x in self.cmd("r", hex(a), n).split()[1:]]
         return v[0] if n == 1 else v
     def wr(self, a, v): return int(self.cmd("w", hex(a), hex(v)).split()[1], 16)
+    def wrs(self, pairs):
+        """many register writes, pipelined"""
+        self.s.reset_input_buffer()
+        for i in range(0, len(pairs), 24):
+            q = pairs[i:i + 24]; self.s.write("".join(f"w {a:#x} {v:#x}\n" for a, v in q).encode())
+            for _ in q:
+                if not self.s.readline().startswith(b"OK"): raise RuntimeError("write failed")
     def scan(self, a, n, reads=200):
         return [tuple(int(y, 16) for y in x.split(":")) for x in self.cmd("s", hex(a), n, reads).split()[1:]]
     def call(self, f, *args):

@@ -40,7 +40,7 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Burst length | 7168 samples (1.25 ms) at 10 bits, or 14,336 samples (2.51 ms) at 7 bits |
 | Passband | -3 dB near +/-9.7 MHz around the channel |
 | Tuning | Wi-Fi channels 1 to 13 |
-| Gain | AGC, or held at the AGC's choice by one register bit. Held, the level follows the input within a few dB over 45 dB |
+| Gain | AGC, held at the AGC's choice by one register bit, or set directly over more than 60 dB (`host/gain.py`) |
 | Image rejection | 32 to 41 dB inside the band |
 | Debug mux | `0x60009a28` selects 10, 9 or 7 bit samples and other internal signals |
 
@@ -55,7 +55,7 @@ no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 - **Aliasing.** The passband is wider than the sample rate, so signals beyond +/-2.86 MHz fold into the spectrum.
 - **Bursts only.** Interrupts are off during a capture, and the samples then go out over the UART.
 - **Emissions only partly checked.** Between 2400 and 2500 MHz the largest extra component is the LO leak, 28.5 dB below the signal.
-  Harmonics and other bands have not been measured.
+  The second harmonic is about 60 dB down, uncalibrated. Other bands have not been measured.
 - **No absolute power calibration.** Levels are in dBFS.
 
 ## Quick start

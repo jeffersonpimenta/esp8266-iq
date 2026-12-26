@@ -40,8 +40,21 @@ Unmapped addresses in this window read `0xf05a55aa` [HW]. Reads of some blocks a
   dB for dB and the noise floor stays constant. `Mon.hold_gain()` does this. The bit is 0 by default.
 - `0x60009b08` bit 27 also holds the gain [HW]; side effects unknown.
 - `0x60009b00` bit 23 only blanks the displayed gain index [HW].
-- **Gain table:** `0x60009e00 + 4 * index`, two words per index, write sequence controlled by `0x60009a68` [RE]. Write only as far as we can tell [HW].
-- ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) sets a chosen gain, but costs about 30 dB of SNR [HW].
+- **Gain table:** `0x60009e00 + 4 * index`, 128 entries, two words each. Set `0x60009a68` to 30, write the first word, set it to `0x1e0`, write the second
+  to the same address [RE, HW]. Reads return the unmapped pattern [HW]. An entry takes effect when the index changes or the channel is set [HW].
+
+  | Word | Bits | Meaning |
+  |---|---|---|
+  | 1 | 31:17 | Gain word, 15 bits: 14:12 front end, 11:10 about 4 to 5 dB per step, 9:3 baseband |
+  | 1 | 16:8 | I offset, coarse |
+  | 1, 2 | 7:0 and 31 | I offset, fine: bits 8:1 in word 1, bit 0 in word 2 |
+  | 2 | 30:22 | Q offset, coarse |
+  | 2 | 21:13 | Q offset, fine |
+  | 2 | 12:2 | I/Q imbalance correction [RE], written as 0 in our tests |
+
+  Filling all entries with one word gives a direct, fixed gain: `host/gain.py`.
+- ROM `rom_pbus_debugmode` (`0x4000737c`) then `rom_pbus_set_rxgain(word)` (`0x4000754c`) sets a chosen gain, but costs about 30 dB of SNR [HW],
+  because it does not reach the front-end bits.
 
 ## Hardware IQ estimator (base `0x60000200`)
 

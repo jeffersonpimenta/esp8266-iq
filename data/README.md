@@ -19,3 +19,6 @@
 | `exp19.json` | Transmit update rate: late writes and correlation |
 | `exp20.json` | 10-bit captures and 7-bit bursts of a carrier |
 | `exp21.json` | Held gain over time: seconds, carrier level, floor |
+| `exp22.json` | Second harmonic: tone, harmonic, word looked at, level, floor |
+| `exp23.json` | Gain table filled with one word, DC words not calibrated |
+| `exp25.json`, `exp26.json`, `exp27.json` | Direct gain: DC calibration, upper gain bits, linearity. Lists are level, spread, floor, DC I, DC Q, index |
