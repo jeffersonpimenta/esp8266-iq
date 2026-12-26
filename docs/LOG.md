@@ -272,3 +272,19 @@ define the phase: a frequency word reaches its target phase only at the end of i
 | 64-QAM, delay 1 | 8.1, 6.7, 7.7 % | 67 / 2640 |
 
 16-QAM at 1.67 MBd is 6.67 Mbit/s of raw symbols inside a burst. 64-QAM is recognisable, but 2.5 % of the symbols are wrong without coding. Demodulating with the wrong symbol sequence fails in every case (`exp33`).
+
+**Receiving QAM (`exp35`).** The reverse direction: the HackRF repeats a known QAM sequence and the ESP8266 takes one burst with the gain held. Demodulated on the PC, no
+equaliser and no phase tracking. Gain, delay and frequency are fitted for each 252 us period, using the known symbols.
+
+| Signal | HackRF VGA | 10-bit burst: EVM, errors | 7-bit burst: EVM, errors |
+|---|---|---|---|
+| QPSK, 1 MBd | 40 dB | 4.1 %, 0/1008 | 4.4 %, 0/2268 |
+| 16-QAM, 1 MBd | 40 dB | 4.0 %, 0/1008 | 4.7 %, 0/2268 |
+| 16-QAM, 2 MBd | 40 dB | 6.0 %, 0/2016 | 6.7 %, 0/4536 |
+| 64-QAM, 1 MBd | 40 dB | 4.6 %, 0/1008 | 5.0 %, 1/2268 |
+| 64-QAM, 2 MBd | 40 dB | 5.9 %, 0/2016 | 6.9 %, 19/4536 |
+| 16-QAM, 1 MBd | 25 dB | 13.6 %, 3/1008 | 16.1 %, 22/2268 |
+| 16-QAM, 1 MBd | 10 dB | 78 %, 674/1008 | 96 %, 1664/2268 |
+
+The wrong symbol sequence gives an EVM above 400 % in all cases. A blind software I/Q correction changes the EVM by 0.1 points at most, so it is not needed. The gain held for
+the strong signal was a low one; weak signals would do better with a gain chosen for them.

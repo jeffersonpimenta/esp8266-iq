@@ -28,12 +28,13 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Two generators (`exp30`, `exp31`), unpaced TX at 13.3 MSa/s (`exp32`), 16-QAM and 64-QAM at 1.67 MBd (`exp33`, `exp34`)
 
+- QAM received by the ESP8266 (`exp35`); software I/Q correction not needed
+
 ## Queue
-1. Software I/Q correction in `rfmon.py`
-2. Mux bits 2:0 and 9:8: decode the other status bits and the third word format
-3. Hardware IQ estimator as a narrowband detector
-4. Continuous decimated receive stream over the UART
-5. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
+1. [running] Mux bits 2:0 and 9:8: decode the other status bits and the third word format
+2. Hardware IQ estimator as a narrowband detector
+3. Continuous decimated receive stream over the UART
+4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.
 
