@@ -958,7 +958,7 @@ With `exp146` there is now a QAM link in both directions between an ESP8266 and 
 - `0x60006074` bit 20 and the two bits of `0x60006078` stopped reception in `exp164` with free AGC, but not here with a fixed gain.
 - Only set bits were cleared; bits that are normally 0 were not tried.
 
-*Trouble on the way.* Between `exp164` and `exp165` the S3 stopped receiving the marked frames, also after resets: 0 to 9 of 20 or 40, without CRC errors. For a while we took it for damage to the receiver; that was wrong, from a check that looked for the tone at twice its frequency. Loopback (65.0 dB, before 64.9), the level of the tone and the register words were unchanged. With a forced gain (index 20 to 50) 40 of 40 frames arrived, with the AGC free almost none. So the AGC was upset. The cause is not known; a new transmitter at -29 dBm on channel 3 is a candidate. `host/s3check.py` tests the link. **Use `phy_force_rx_gain(1, 30)` when counting frames on the S3.**
+*Trouble on the way.* Between `exp164` and `exp165` the S3 stopped receiving the marked frames, also after resets: 0 to 9 of 20 or 40, without CRC errors. For a while we took it for damage to the receiver; that was wrong, from a check that looked for the tone at twice its frequency. Loopback (65.0 dB, before 64.9), the level of the tone and the register words were unchanged. With a forced gain (index 20 to 50) 40 of 40 frames arrived, with the AGC free almost none. So the AGC was upset. The cause is not known; a new transmitter at -29 dBm on channel 3 is a candidate. `host/s3check.py` tests the link. The cause was found later, see `exp172`; use gain 40.
 
 **Bluetooth LE received with the ESP32-S3 through its estimator (`exp166`, `exp167`, `host/ble.py`, `host/s3burst.py`).** The S3 has a Bluetooth radio of its own; the point here is that the bare receiver path of the chip can take signals other than Wi-Fi.
 
@@ -974,3 +974,19 @@ With `exp146` there is now a QAM link in both directions between an ESP8266 and 
 **No Zigbee or Thread traffic found here (`exp169`).** Passive scan of all 16 channels with the ESP32-S3, gain 60: 2.5 s per channel, then 12 s per channel with a shorter capture. In the long scan 2445 bursts were caught and none has a preamble: the best score is 0.38, the level of noise, against 0.97 for the test frame.
 Control with the settings of the long scan: the frame of the ESP8266 is recognised in 7 of 8 captures and in 0 of 8 with the transmitter off; the checksum is good in only 2 of 8. The likely reason is that two runs often cut the frame, so this scan can find a network but is not made to read it.
 Limits: part of the time goes into the transfer of the 4 to 19 other bursts per second, and devices may stay silent longer than 12 s. No beacon requests were sent.
+
+**Why the ESP32-S3 loses frames with its AGC free: the signal is too strong (`exp170` to `exp172`).** This answers the open point of `exp165` and corrects its advice.
+
+- *Two states (`exp170`).* 186 checks in turn on channels 11, 6, 1 and 13. Reception with the AGC free was almost always all or nothing, stayed so for many seconds, and mostly changed on the channels together. A forced gain of 30 worked mostly when the free AGC failed, and failed when it worked.
+- *Good state (`exp171`).* 38 shuffled rounds of 5 transmit powers and 7 gain settings: free AGC 97 to 100 % at every power.
+- *Bad state (`exp172`).* The script waited for the bad state and then changed the power of the ESP8266. If the signal is too strong, less power must help. 9 cases in which the state lasted through the test, 10 frames per point:
+
+  | Power of the ESP8266 | 20.5 dBm | 18.5 | 16.5 | 14.5 | 12.5 | 10 | 5 | 0 |
+  |---|---|---|---|---|---|---|---|---|
+  | Bad state, received | 0.01 | 0.02 | 0.86 | 1.00 | 0.98 | 1.00 | 1.00 | 0.98 |
+  | Good state (57 cases) | 0.98 | 0.97 | 0.97 | 0.98 | 0.99 | 0.99 | 0.93 | 0.92 |
+
+- So the limit is crossed by a few dB. The level at the receiver changes by that much when the surroundings change; what changed here was not observed. The Bluetooth transmitter close by is not needed for the explanation.
+- It is the choice of the AGC that fails, not the receiver: with forced gain 40 and 50 at full power everything arrives in both states. The gain index is not monotonic: 20 works in part, 30 does not, 40 does.
+- **When counting frames at short range use `phy_force_rx_gain(1, 40)`, not 30, or 14.5 dBm or less at the ESP8266.**
+- The word `0x6001c08c` read 127 in bits 18:12 all the time, also with forced gains, so it did not show the gain here.
