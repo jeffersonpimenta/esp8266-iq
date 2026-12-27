@@ -749,3 +749,17 @@ The curve is a smooth notch with its minimum at 12 to 13, not a peak. The factor
 
 - *HT rates.* `exp124` counted no MCS frames, which was a fault of the count: they arrive (30 of 30 for MCS 0, 3 and 7), but the SDK hands them over without the MAC header, so they cannot be told from other frames by type.
 - *Carrier offset, `0x60009800`.* With 1 to 11 Mbit/s the value is steady, 30.1 kHz (one reading of 31.8). With OFDM frames the medians scatter from -3 to 69 kHz. So the scale of 107/64 kHz is only confirmed for the DSSS and CCK rates; what the field means after OFDM frames is open.
+
+**Carrier offset: field calibrated for DSSS, and what each modulation tolerates (`exp126`).** The ESP8266 was tuned away from channel 11 with `Mon.tune()`; 30 frames of the ESP32 per step and rate. The boards themselves are 30 kHz apart.
+
+| ESP8266 shifted by, kHz | -400 | -250 | -150 | -80 | 0 | 80 | 150 | 250 | 400 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 Mbit/s, frames of 30 | 0 | 0 | 5 | 30 | 30 | 30 | 30 | 0 | 0 |
+| 1 Mbit/s, median code | | | | 64 | 18 | -29 | -70 | | |
+| 11 Mbit/s, frames of 30 | 0 | 0 | 0 | 30 | 30 | 30 | 30 | 0 | 0 |
+| 6 Mbit/s, frames of 30 | 30 | 29 | 30 | 30 | 30 | 30 | 30 | 30 | 27 |
+| 54 Mbit/s, frames of 30 | 29 | 30 | 30 | 30 | 30 | 30 | 29 | 24 | 26 |
+
+- For 1 and 11 Mbit/s the code of `0x60009800` follows the shift in a straight line, 1.71 kHz per step between -80 and +150 kHz (107/64 = 1.67 in the vendor's code). It returned to 18 at the end.
+- After OFDM frames the code does not follow the shift. It is not a carrier offset there.
+- With the 30 kHz between the boards, DSSS and CCK work up to about 120 kHz of offset and fail at 180 to 220 kHz. OFDM still works at 370 to 430 kHz, the largest offset tried.
