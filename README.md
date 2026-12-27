@@ -69,7 +69,7 @@ no stable peak. Numbers are in [docs/LOG.md](docs/LOG.md) and [data/](data/).
 ## The same functions on the ESP32-S3
 
 `firmware-peer/` turns an ESP32-S3 into a second radio and probes the same hidden functions there. The tone generator has the same word layout at `0x60006040` (steps of 156.25 kHz):
-the S3 sent 64-QAM at 571 kBd and the ESP8266 received it, 0 of 1680 symbols wrong, EVM 4.5 to 4.9 %, no SDR involved. The live I/Q register of the ESP8266 has no counterpart that we could find.
+the S3 sent 64-QAM at 571 kBd and the ESP8266 received it, 0 of 1680 symbols wrong, EVM 4.5 to 4.9 %, no SDR involved. The hardware correlator is there too (`0x60006144`, 80 MSa/s instead of 40), and gives bursts of I/Q at 4 MSa/s: 64-QAM at 667 kBd from the ESP8266 to the S3, 1 of 1200 symbols wrong. A register with live samples, like that of the ESP8266, was not found.
 For serious work on the S3 use [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) to receive and [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx) to transmit.
 
 ## Limits

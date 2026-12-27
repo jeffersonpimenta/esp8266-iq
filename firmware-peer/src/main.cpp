@@ -94,9 +94,9 @@ static void run(char *s) {
     if (!a[1] || a[1] > MAXN) { Serial.println("ERR n"); return; }
     uint32_t c = cap(a[0], buf, a[1]); Serial.printf("BIN %u %u %u\n", a[1], c, getCpuFrequencyMhz()); out((uint8_t *)buf, 4 * a[1]);
   } else if (!strcmp(cmd, "q")) {
-    // q N CYC: N pairs of the accumulators at 0x60006148 and 0x60006150, one pair every CYC cycles; the run lasts 410 us
+    // q N CYC: N pairs of the accumulators at 0x60006148 (I) and 0x6000614c (Q), one pair every CYC cycles; the run lasts 410 us
     if (!a[0] || a[0] > MAXN / 2 || a[1] < 40) { Serial.println("ERR range"); return; }
-    uint32_t l = acc((volatile uint32_t *)0x60006144, (volatile uint32_t *)0x60006148, (volatile uint32_t *)0x60006150, buf, a[0], a[1]);
+    uint32_t l = acc((volatile uint32_t *)0x60006144, (volatile uint32_t *)0x60006148, (volatile uint32_t *)0x6000614c, buf, a[0], a[1]);
     Serial.printf("BIN %u %u %u\n", 2 * a[0], l, getCpuFrequencyMhz()); out((uint8_t *)buf, 8 * a[0]);
   } else if (!strcmp(cmd, "l")) {
     if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }

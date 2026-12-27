@@ -79,7 +79,7 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Hidden functions compared with the ESP32-S3 (`exp139` to `exp146`): tone generator, attenuation, second tone and synthesizer offset replicate, QAM up to 1.1 MBd; live I/Q in a register does not
 
 ## Queue
-- More functions with the same name on the S3: `meas_tone_pwr_db`, `iq_est_enable` (the 40 MSa/s correlator), `set_loopback_gain`, `set_txcap_reg`; receiver enable bits
+- More of the S3: loopback in PBUS debug mode, `set_txcap_reg`, receiver enable bits, a continuous stream from the estimator. Done: correlator at 80 MSa/s, bursts, power meter, QAM both ways (`exp147` to `exp152`)
 - Motion with the ESP8266 as the sensor (`exp137`, `exp138`), with a labelled recording; why the short captures predict worse (0.985 against 0.998)
 0. With the second board (`firmware-peer`, `host/peer.py`): channel state information as a motion sensor (needs a run with nobody near and a run with known motion); the remaining loss at 54 Mbit/s. Done: link, block 100 register 4 (receiver only), all rates both ways, carrier offset, transmit power (`exp119` to `exp128`)
 1. With the HackRF: does `tx_cont_en` leave a carrier on between frames? (With frames it only makes the receiver deaf, `exp121` to `exp123`.) Meaning of the offset field after OFDM frames (`exp124`)

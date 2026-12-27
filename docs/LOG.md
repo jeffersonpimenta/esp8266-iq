@@ -880,7 +880,7 @@ So the transmit method is not special to the ESP8266. For the S3 it is not the b
 | Done | bit 31 of the control word | bit 16 of `0x60006174` [RE, HW] |
 | Sample rate | 40 MSa/s | 80 MSa/s [HW] |
 
-- *Test (`exp149`).* The ESP8266 sent tones at +1.25, +5, -3.125, +7.5 and -7.5 MHz. The scan of the S3 had its peak at the right place, sign included, each time. Image -28.5 to -31 dB, everything else at least 28.5 dB down, 40 dB above the scan without a tone.
+- *Test (`exp149`).* The ESP8266 sent tones at +1.25, +5, -3.125, +7.5 and -7.5 MHz. The scan of the S3 had its peak at the right place, sign included, each time. Image -28.5 to -31 dB, everything else at least 28.5 dB down, at least 36 dB above the strongest point of the scan without a tone.
 - *Sample rate.* The level falls with the length of the run, because the boards are 30 kHz apart, and the two extra frequency bits change this. One fit to 24 values gives 80 MSa/s with an rms error of 14; 20, 40 and 160 MSa/s give more than 200. The fit puts the boards 31 kHz apart, which agrees with the earlier measurements.
 - *A false start (`exp147`).* The first scan showed all peaks about 1 MHz too low, and noisy. The S3 had not been reset after the tone experiments and its AGC was running. After a reset and with a forced gain this was gone; which of the two mattered was not tested. Reset the S3 after `phy_txtone_start`.
 - *Forced gain.* `phy_force_rx_gain(1, index)` works: 20 steps less lowered the level by 18 to 20 dB (`exp148`).
@@ -889,3 +889,23 @@ So the S3 has a tuned receiver behind a few registers, with the same method as o
 
 **Power meter yes, simple loopback no (`exp150`).** `meas_tone_pwr_db(attenuation, frequency, 20)` on the S3 reads 14, -7, -55, -105, -129, -138, -139 for attenuations 0 to 120 in steps of 20, repeatable within 3. It falls with the power as on the ESP8266, with another scale, and is flat below about 100; the unit is not calibrated.
 While the tone of `phy_txtone_start` was on, the estimator saw the same small value for every attenuation, so the receiver does not hear the transmitter in this state. On the ESP8266 it needs the PBUS debug mode; that was not tried here.
+
+**I/Q in time on the ESP32-S3 through the running estimator, and QAM to it (`exp151`, `exp152`).** As on the ESP8266 (`exp52`, `exp54`): generator at 0 Hz, start a run, read the accumulators a (I) and b (Q) again and again, take differences. Command `q` of `firmware-peer`: one pair every 60 CPU cycles, 4 MSa/s, at most 410 us.
+This corrects the row "Live I/Q in one register" above: there is no register with live samples, but the accumulators do the job.
+
+- *Tones (`exp151`).* 1250, -625, 1562.5 and -1562.5 kHz arrive 32 kHz too low, the difference of the boards, with the right sign; 2187.5 kHz folds to -1844 kHz as it should. Without a tone only a line near 0 Hz.
+- *I and Q are not read at the same time.* The image was -3.5 to -15 dB. The four positive and negative tones all ask for the same delay, 87 ns. With Q moved back by that, the image falls to -39 dB in one run and -46 to -49 dB in the next; moved the other way it gets worse.
+- *QAM from the ESP8266 to the ESP32-S3 (`exp152`).* Words of 75 ns, output word 0x0f, new symbols in each of six captures, no equaliser, fit as in `exp146`:
+
+  | Signal | EVM | Symbol errors |
+  |---|---|---|
+  | QPSK, 167 kBd | 2.0 to 2.5 % | 0 of 300 |
+  | 64-QAM, 167 kBd | 2.8 to 4.8 % | 1 of 300 |
+  | 16-QAM, 333 kBd | 3.2 to 3.7 % | 0 of 600 |
+  | 64-QAM, 333 kBd | 3.1 to 4.2 % | 0 of 600 |
+  | 16-QAM, 667 kBd | 4.0 to 5.0 % | 0 of 1200 |
+  | 64-QAM, 667 kBd | 4.1 to 4.9 % | 1 of 1200 |
+
+  A wrong symbol sequence gives 170 % or more. A first run failed completely: without `start_tx_tone` before the first word only the leak of the oscillator leaves the ESP8266.
+
+With `exp146` there is now a QAM link in both directions between an ESP8266 and an ESP32-S3, made only with the tone generator and the receiver registers of the two chips.
