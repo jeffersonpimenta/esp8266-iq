@@ -9,7 +9,7 @@ if not os.environ.get("RFMON_PORT"):
 class Peer:
     def __init__(self, port=None):
         port = port or os.environ.get("PEER_PORT") or next(x.device for x in _p if x.vid == 0x303A)
-        self.s = serial.Serial(port, 115200, timeout=2); time.sleep(.2); self.s.reset_input_buffer(); self.s.write(b"\n"); self.ping()
+        self.s = serial.Serial(port, 115200, timeout=4.5, write_timeout=3); time.sleep(.2); self.s.reset_input_buffer(); self.s.write(b"\n"); self.ping()
     def cmd(self, *a):
         self.s.reset_input_buffer(); self.s.write((" ".join(map(str, a)) + "\n").encode()); r = self.s.readline().decode("latin1").strip()
         if not r.startswith("OK"): raise RuntimeError((a, r))
@@ -66,3 +66,6 @@ class Peer3(Peer):
         return len(w)
     def start(self, a, n, reps, cyc): self.cmd("u", hex(a), n, reps, cyc)
     def late(self): r = self.s.readline().split(); return int(r[1])
+    def reset(self):
+        """hardware reset through the USB bridge; also the safe way to end a transmission"""
+        port = self.s.port; self.s.dtr = False; self.s.rts = True; time.sleep(.1); self.s.rts = False; time.sleep(.1); self.s.close(); time.sleep(2.5); self.__init__(port)

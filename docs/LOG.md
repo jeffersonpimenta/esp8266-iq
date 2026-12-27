@@ -850,3 +850,21 @@ On channels 1 and 6 the loss at full power grows with the length, so errors come
   (see [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)); this was not repeated here.
 - *Tone (`exp141`).* `phy_txtone_start(MHz, offset, power)` starts it, `phy_txtone_stop()` ends it. The ESP8266, tuned 1 MHz lower, heard it at 1031 kHz (the boards are 30 kHz apart), 37 dB above the strongest line of the control. It disappeared after each stop.
 - *Attenuation (`exp143`).* With the AGC of the ESP8266 the level seems constant, so the gain was fixed. Eleven steps, up and down, within 1.3 dB of each other.
+
+**QAM from an ESP32-S3 with the method of the ESP8266 (`exp144`, `exp146`, `host/s3tx.py`).** The tone word of the S3 is written every 125 ns (30 CPU cycles, no late writes; 24 cycles gave 1 or 2 late of 20,000, 18 cycles 3 %): phase through the frequency field, amplitude through the attenuation. The ESP8266 receives it as raw I/Q, tuned 1 MHz lower, with its gain fixed. No HackRF or other SDR.
+
+New random symbols in each of six captures, carrier off between them (`exp146`):
+
+| Signal | EVM | Symbol errors | Control, same words with bit 18 clear |
+|---|---|---|---|
+| 64-QAM, 229 kBd | 2.8 to 4.0 % | 2 of 672 | EVM 341 %, 108 of 112 wrong |
+| 64-QAM, 571 kBd | 4.5 to 4.9 % | 0 of 1680 | EVM 461 %, 276 of 280 wrong |
+| 16-QAM, 1143 kBd | 7.2 to 8.4 % | 0 of 3360 | EVM 709 %, 524 of 560 wrong |
+
+- 64-QAM at 1143 kBd: 7.0 to 10.9 %, 60 errors in 1680 (`exp144`).
+- *How it is measured.* Offset, time, one gain and a slow phase (third order over 490 us) are fitted with the known symbols, no equaliser. A wrong symbol sequence gives 290 % or more. The two boards have independent crystals, so unlike the loopback this is a real link.
+- *Phase resolution.* One frequency step for 125 ns is 7 degrees, coarser than on the ESP8266 (2 degrees at 75 ns). The two extra bits in `0x60006050` are in another register and were not used.
+- *Not settled.* The receiver was driven weakly (about 50 of 512), so part of the EVM may be its noise. About 1 in 7 transfers of the waveform over USB lost bytes while the transmitter was in use, none of 80 with it off; the host repeats them.
+- Attenuation again (`exp143`, second run): 0 to 120 steps, 26.9 dB in both directions, straight above 24 steps.
+
+So the transmit method is not special to the ESP8266. For the S3 it is not the best way: [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx) plays real I and Q samples from the RF memory of the chip, OFDM included. The tone word needs only one register and one function call, and it shows that both chips share this block.
