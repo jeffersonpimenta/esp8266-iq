@@ -939,3 +939,23 @@ With `exp146` there is now a QAM link in both directions between an ESP8266 and 
 |---|---|---|
 | Ripple | about 2 dB over 18 MHz | 0.31 dB rms over 18 MHz |
 | Repeatability | 0.1 dB and 0.2 degrees within a run | 0.02 dB and 0.06 degrees between setups |
+
+**Bits of the ESP32-S3 that stop reception (`exp164`, `exp165`).** Each of the 136 nonzero words of `0x60006000` to `0x600063ff` was set to 0 for 12 frames of the ESP8266 and put back (`exp164`). Five words matter, and again the same five 0x200 higher, so the block appears twice. Then single bits of these words, off and on in turn three times, 20 frames each way per step (`exp165`):
+
+| Bit cleared | Receives | Sends |
+|---|---|---|
+| none | 1.00 | 1.00 |
+| `0x600060c0` bit 0 | 0.00 | 1.00 |
+| `0x6000608c` bit 26 | 0.00 | 1.00 |
+| `0x60006074` bit 15 | 0.00 | 1.00 |
+| `0x60006074` bit 17 | 0.00 | 1.00 |
+| `0x60006074` bit 8 | 0.00 | 0.00 |
+| `0x60006110` bit 24 | 1.00 | 0.00 |
+| `0x60006074` bits 12, 20; `0x60006078` bits 9, 20 | 1.00 | 1.00 |
+
+- The first four act like bits 20 and 21 of `0x60000594` on the ESP8266: deaf, but still sending. All come back when the bit is set again. What each one does inside is not known.
+- After `0x60006110` bit 24 (the PBUS block) was set back, sending worked but reception needed a reset.
+- `0x60006074` bit 20 and the two bits of `0x60006078` stopped reception in `exp164` with free AGC, but not here with a fixed gain.
+- Only set bits were cleared; bits that are normally 0 were not tried.
+
+*Trouble on the way.* Between `exp164` and `exp165` the S3 stopped receiving the marked frames, also after resets: 0 to 9 of 20 or 40, without CRC errors. For a while we took it for damage to the receiver; that was wrong, from a check that looked for the tone at twice its frequency. Loopback (65.0 dB, before 64.9), the level of the tone and the register words were unchanged. With a forced gain (index 20 to 50) 40 of 40 frames arrived, with the AGC free almost none. So the AGC was upset. The cause is not known; a new transmitter at -29 dBm on channel 3 is a candidate. `host/s3check.py` tests the link. **Use `phy_force_rx_gain(1, 30)` when counting frames on the S3.**
