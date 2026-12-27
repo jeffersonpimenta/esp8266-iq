@@ -786,3 +786,7 @@ The curve is a smooth notch with its minimum at 12 to 13, not a peak. The factor
 
 In windows of 3 s, 41 of 60 of the second recording are above the 99th percentile of the first. The others fall back to the level of the still recording, so it is not a drift. The activity is spread over the whole recording, with quiet gaps of 3 to 9 s, and does not show the one minute that was asked for.
 Not a proof yet: when the person really moved was not recorded, there is one recording of each kind, and the threshold comes from a single quiet minute. The raw recordings are not in the repository.
+
+**What really happened in `exp129`, told afterwards.** The person walked in a triangle for all of the 3 minutes, and other people entered the area too. The boards were 1.5 m apart with about 40 cm of difference in height. This agrees with activity up to the last second; the quiet gaps of 3 to 9 s are then moments of walking that the sensor missed, about a third of the windows. Because of the other people the recording cannot be used to rate the sensor.
+
+`exp130` looks for the laps: the autocorrelation of the motion measure has its peaks at 22, 46 and 69 s (0.24, 0.22, 0.40), close to multiples of 23 s. Block-shuffled copies reach 0.40 in 1.2 % of the cases. A hint of a lap of about 23 s, not confirmed.
