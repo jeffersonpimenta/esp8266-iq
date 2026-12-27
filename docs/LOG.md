@@ -705,3 +705,10 @@ The temperature is dropped from the queue.
   About 50 degrees of phase error stay after removing the delay; the reason was not looked into.
 - *Channels.* The mean level is 29.3 to 30.0 dB on channels 1, 4, 7 and 33.5 to 34.2 dB on 10, 11, 13. One round only; the cause of the step is not known.
 - *No sign of the surroundings.* The response on another channel differs from the first run by 1.4 to 2.8 %, but channel 11 measured again after a reset differs by 2.6 % too. Reflections of the antenna, if present, are below this. Nothing was moved near the board, so this is not a test of motion.
+
+**The level step between channel 7 and 8 explained (`exp114` to `exp116`).** All 13 channels in shuffled order, two rounds: 29.2 to 30.2 dB on channels 1 to 7, 33.2 to 34.3 dB on 8 to 13. The step is between 7 and 8, about 3.2 dB, in both rounds.
+
+- None of the 64 words at `0x60000580` and `0x60009a00` separates the two groups. Of the analog registers (blocks 97 to 111 and 119, read only) five do, three of them besides the synthesizer words in block 99 (`exp115`).
+- Swap test (`exp116`): block 100, register 4 is 0x4a up to channel 7 and 0x49 from 8. Writing 0x49 on channel 7 raises the level by 2.9 dB, writing 0x4a on channel 8 lowers it by 2.9 dB, and it returns when the value is put back; two rounds each. Block 119 register 26 has no effect.
+- Block 98 register 5 and block 106 register 5 read back the same value they had, so the swap did not test them.
+- Not known yet: whether the register acts on the transmitter, the receiver or both. A tuning setting that follows the channel is the obvious guess [Hyp]. The second board can tell.

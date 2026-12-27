@@ -25,6 +25,7 @@
 //   l N                     load N words into the buffer (binary follows the OK)
 //   t ADDR N REPS CYC       write the buffer to ADDR, one word every CYC cycles, REPS times,
 //                           interrupts off; returns the number of late writes
+//   i COUNT GAP_US LEN      send marked Wi-Fi data frames, returns refused frames and microseconds
 //   ch N                    Wi-Fi channel
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
@@ -462,6 +463,17 @@ static void run(char *s) {
     // stay well below the hardware watchdog period
     if (!a[1] || a[1] > MAXN || (uint64_t)a[1] * a[2] * a[3] > 320000000ull) { Serial.println("ERR range"); return; }
     Serial.printf("OK %u\n", play((volatile uint32_t *)a[0], a[1], a[2], a[3]));
+  } else if (!strcmp(cmd, "i")) {
+    // i COUNT GAP_US LEN: marked, harmless Wi-Fi data frames for the second board (firmware-peer)
+    if (!a[0] || a[0] > 2000 || a[1] < 500 || a[1] > 100000 || a[2] < 32 || a[2] > 1400) { Serial.println("ERR range"); return; }
+    static const uint8_t head[28] = {8, 0, 0, 0, 255, 255, 255, 255, 255, 255, 2, 0x82, 0x66, 0x49, 0x51, 1, 2, 0x82, 0x66, 0x49, 0x51, 1, 0, 0, 'I', 'Q', '6', '6'};
+    uint8_t *f = (uint8_t *)buf; uint32_t bad = 0, t0 = micros();
+    memset(f, 0x5a, a[2]); memcpy(f, head, 28);
+    for (uint32_t i = 0; i < a[0]; i++) {
+      memcpy(f + 28, &i, 4); if (wifi_send_pkt_freedom(f, a[2], true)) bad++;
+      uint32_t t = micros(); do yield(); while (micros() - t < a[1]);
+    }
+    Serial.printf("OK %u %u\n", bad, micros() - t0);
   } else if (!strcmp(cmd, "ch")) {
     Serial.printf("OK %u\n", wifi_set_channel(a[0]));
   } else Serial.println("ERR cmd");
