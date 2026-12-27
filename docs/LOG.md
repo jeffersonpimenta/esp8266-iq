@@ -790,3 +790,14 @@ Not a proof yet: when the person really moved was not recorded, there is one rec
 **What really happened in `exp129`, told afterwards.** The person walked in a triangle for all of the 3 minutes, and other people entered the area too. The boards were 1.5 m apart with about 40 cm of difference in height. This agrees with activity up to the last second; the quiet gaps of 3 to 9 s are then moments of walking that the sensor missed, about a third of the windows. Because of the other people the recording cannot be used to rate the sensor.
 
 `exp130` looks for the laps: the autocorrelation of the motion measure has its peaks at 22, 46 and 69 s (0.24, 0.22, 0.40), close to multiples of 23 s. Block-shuffled copies reach 0.40 in 1.2 % of the cases. A hint of a lap of about 23 s, not confirmed.
+
+**The rest of the loss at 54 Mbit/s (`exp131`).** Frames received in percent of the frames sent, three shuffled rounds of 50, boards 1.5 m apart:
+
+| Limit | Bytes | Channel 1 | Channel 6 | Channel 11 | Channel 13 |
+|---|---|---|---|---|---|
+| 10 dBm | 40 / 200 / 600 / 1400 | 94 / 92 / 91 / 87 | 93 / 89 / 85 / 84 | 78 / 58 / 35 / 29 | 39 / 5 / 0 / 0 |
+| 20.5 dBm | 40 / 200 / 600 / 1400 | 95 / 87 / 81 / 65 | 93 / 80 / 74 / 62 | 91 / 65 / 33 / 9 | 81 / 40 / 18 / 0 |
+
+On channels 1 and 6 the loss at full power grows with the length, so errors come evenly along the frame, as distortion would give; at 10 dBm it depends much less on it. About 6 % is lost even for the shortest frames at both limits; the reason is open. Channels 11 and 13 arrive 4 and 7 dB weaker here and at 10 dBm are close to the noise limit. The better limit depends on the link: 10 dBm only for long frames on a strong link.
+
+**Free tuning works for complete Wi-Fi frames (`exp132`).** The ESP8266 stays set to channel 1 or 11 and is moved with `Mon.tune()` to the frequency of another channel, where the ESP32 is. Two rounds of 50 frames at 6 Mbit/s each way: 94 to 100 % arrive in both directions, with an RSSI at most 5 dB from the normal channel change. Without the retuning nothing arrives. So frames can be sent and received with the synthesizer set by hand.
