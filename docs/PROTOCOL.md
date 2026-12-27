@@ -27,6 +27,8 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `h ADDR N` | Like `c` mode 0, but keeps bits 15:0 of each word. N up to 14336 | `BIN samples cycles`, then 2 bytes per sample |
 | `l N` | Load N words into the buffer | `OK`, then send the data, then `OK bytes` |
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |
+| `i COUNT GAP LEN` | Send COUNT marked Wi-Fi data frames of LEN bytes, one every GAP microseconds | `OK refused microseconds` |
+| `j MASK RATE` | `wifi_set_user_fixed_rate()`, for the frames of `i` | `OK 0` |
 | `ch N` | Select a Wi-Fi channel | `OK 1` |
 
 The buffer holds 7168 words. The sample rate of a capture is `160e6 * words / cycles`.

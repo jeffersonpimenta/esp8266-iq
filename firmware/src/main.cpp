@@ -26,6 +26,7 @@
 //   t ADDR N REPS CYC       write the buffer to ADDR, one word every CYC cycles, REPS times,
 //                           interrupts off; returns the number of late writes
 //   i COUNT GAP_US LEN      send marked Wi-Fi data frames, returns refused frames and microseconds
+//   j MASK RATE             wifi_set_user_fixed_rate(), for the frames of "i"
 //   ch N                    Wi-Fi channel
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
@@ -474,6 +475,9 @@ static void run(char *s) {
       uint32_t t = micros(); do yield(); while (micros() - t < a[1]);
     }
     Serial.printf("OK %u %u\n", bad, micros() - t0);
+  } else if (!strcmp(cmd, "j")) {
+    // j MASK RATE: rate of the frames sent by "i"; MASK 0 is the default of the SDK
+    Serial.printf("OK %d\n", wifi_set_user_fixed_rate(a[0], a[1]));
   } else if (!strcmp(cmd, "ch")) {
     Serial.printf("OK %u\n", wifi_set_channel(a[0]));
   } else Serial.println("ERR cmd");

@@ -763,3 +763,16 @@ The curve is a smooth notch with its minimum at 12 to 13, not a peak. The factor
 - For 1 and 11 Mbit/s the code of `0x60009800` follows the shift in a straight line, 1.71 kHz per step between -80 and +150 kHz (107/64 = 1.67 in the vendor's code). It returned to 18 at the end.
 - After OFDM frames the code does not follow the shift. It is not a carrier offset there.
 - With the 30 kHz between the boards, DSSS and CCK work up to about 120 kHz of offset and fail at 180 to 220 kHz. OFDM still works at 370 to 430 kHz, the largest offset tried.
+
+**The transmitter of the ESP8266 at every rate: clean up to 24 Mbit/s, bad at 54, and less power helps (`exp127`, `exp128`).** The new command `j` sets the rate of the test frames (`wifi_set_user_fixed_rate`). 200 byte frames, three shuffled rounds of 60, received by the ESP32.
+
+- *Loss.* From 1 to 24 Mbit/s 2 of 1620 frames are missing. At 36, 48 and 54 Mbit/s 142, 131 and 36 of 180 arrive, the others as CRC errors, at -57 to -68 dBm. In the other direction 54 Mbit/s works (`exp124`), so it is the transmitter of the ESP8266 with this link, not the distance.
+- *Power.* `system_phy_set_max_tpw` in steps of 0.25 dBm; frames of 180 at 54 Mbit/s, and at 6 Mbit/s as a control:
+
+  | Limit, dBm | 20.5 | 17.5 | 15 | 12.5 | 10 | 7 | 4 | 1 |
+  |---|---|---|---|---|---|---|---|---|
+  | 54 Mbit/s | 65 | 73 | 72 | 135 | 152 | 92 | 46 | 6 |
+  | 6 Mbit/s | 180 | 180 | 180 | 179 | 180 | 180 | 178 | 177 |
+
+  At high power the loss fits compression, as with our own 64-QAM (`exp106`); at low power the noise takes over. About 10 dBm is best here, and even there 28 of 180 are lost. One board, one distance.
+- *Channel state information.* The ESP32 delivers 64 values for each OFDM frame of the ESP8266, none for 1 to 11 Mbit/s. Inside a run of 0.15 s the frames match each other at 0.96 to 0.998 (1 is equal). Between rounds the match fell to between 0.54 and 0.97, and the RSSI, steady within 1 dB in the earlier experiments, moved over 18 dB. Something near the boards changed; what, is not known.
