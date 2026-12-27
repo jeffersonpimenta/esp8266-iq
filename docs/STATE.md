@@ -74,8 +74,8 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Loopback level depends on a tuning value in analog block 100, register 4 (`exp114` to `exp118`)
 
 ## Queue
-0. With the second board (`firmware-peer`, command `i` of the monitor; set `RFMON_PORT`): block 100 register 4 on the air, frame power and loss, `tx_cont_en`
-1. `tx_cont_en` with MAC packets
+0. With the second board (`firmware-peer`, `host/peer.py`): channel state information of ESP8266 frames, free tuning with real frames. Done: link, block 100 register 4 (receiver only), all rates (`exp119` to `exp125`)
+1. With the HackRF: does `tx_cont_en` leave a carrier on between frames? (With frames it only makes the receiver deaf, `exp121` to `exp123`.) Meaning of the offset field after OFDM frames (`exp124`)
 2. Continuous full duplex: how long can transmit and receive run together, and what can the board measure with it (own frequency response, reflections of the antenna)
 3. The second board is an ESP32-S3 with `firmware-peer`
 4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)

@@ -724,3 +724,28 @@ Loopback level in dB for the low four bits, up and down averaged, at most 0.23 d
 | 13 | 39.8 | 39.9 | 39.8 | 39.0 | 36.6 | 34.4 | 31.4 | 28.4 | 26.5 | 27.5 | 29.0 | 30.6 |
 
 The curve is a smooth notch with its minimum at 12 to 13, not a peak. The factory value lies on the slope, 5 to 7 dB below the loopback maximum. The loopback path is not the antenna path, so this does not say that another value is better for the radio. For loopback measurements that must be compared, set this register to a fixed value.
+
+**A second board: ESP32-S3 with `firmware-peer` (`exp119`, `exp120`).** The ESP8266 sends marked Wi-Fi data frames (command `i`), the ESP32 logs level and sequence number, and the other way round. 1 Mbit/s, boards on the same desk, no HackRF.
+
+- *Link.* 200 frames on each of six channels: every frame that the SDK accepted arrived (1191; 9 were refused by the SDK for lack of a free slot or a similar reason, not looked into). No marked frame in the silent control before each run. RSSI -57 to -66 dBm.
+- *Block 100, register 4 acts on the receiver only.* Nine values, three shuffled rounds, 40 frames each way. Frames sent by the ESP8266 arrive with the same RSSI for all values, within 0.5 dB on channel 11 and 0.9 dB on channel 1. Frames received by the ESP8266 change (mean of the rounds, dBm):
+
+  | Low four bits | 0 | 4 | 8 | 9 | 10 | 11 | 12 | 13 | 15 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Channel 11 | -76.6 | -74.1 | -70.2 | -72.0 | -72.0 | -73.2 | -73.6 | -74.6 | -76.1 |
+  | Channel 1 | -73.1 | -70.7 | -68.0 | -67.9 | -67.6 | -67.3 | -67.7 | -69.7 | -71.0 |
+
+  The best range is broad, 8 to 12, and contains the factory value (9 and 10). Rounds differ by up to 3.7 dB, so the order inside this range is not significant. So it tunes the receiver input. The loopback curve, highest at 0 and lowest at 12, is a leakage path and says nothing about sensitivity.
+
+**`tx_cont_en` with MAC packets: the receiver goes deaf, the transmitter works as usual (`exp121` to `exp123`).**
+
+- *The function.* After `tx_cont_en()` the second board still gets 60 of 60 frames at the same level (-66 to -67 dBm) and the same spacing. The ESP8266 receives 0 of 40, in three rounds of three. `tx_cont_dis()` brought everything back in two rounds; in the first one the transmitter then refused 59 of 60 frames and a reset was needed.
+  Whether a carrier stays on between the frames was not measured, that needs the HackRF.
+- *Which write.* Clearing bits 21:20 of `0x60000594` alone makes the receiver deaf; the raw ADC drops from about 10 to 1 LSB. Writing the function's value to `0x6000059c` alone changes nothing. Writing it to `0x60000598` alone is bad: one frame leaves, then the transmitter stops, and the ADC is offset by 225 LSB.
+- *Single bits, two shuffled rounds.* Both bit 20 and bit 21 are needed for receiving. With bit 20 clear the ADC still shows about 4 LSB, with bit 21 clear 1 LSB. None of the 16 bits that the function sets in `0x60000598` has a clear effect alone.
+- *Use.* These two bits switch the receiver off and leave the transmitter alone.
+
+**The ESP8266 receives the ESP32 at every rate (`exp124`, `exp125`).** Twelve rates from 1 to 54 Mbit/s, 120 frames of 100 bytes each at about -73 dBm: at most one frame lost per rate, 3 of 1440 in all. The rates were checked with 1000 byte frames: the air time computed from the received header fits each one.
+
+- *HT rates.* `exp124` counted no MCS frames, which was a fault of the count: they arrive (30 of 30 for MCS 0, 3 and 7), but the SDK hands them over without the MAC header, so they cannot be told from other frames by type.
+- *Carrier offset, `0x60009800`.* With 1 to 11 Mbit/s the value is steady, 30.1 kHz (one reading of 31.8). With OFDM frames the medians scatter from -3 to 69 kHz. So the scale of 107/64 kHz is only confirmed for the DSSS and CCK rates; what the field means after OFDM frames is open.
