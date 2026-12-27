@@ -29,6 +29,7 @@ Replies start with `OK`, `ERR` or `BIN`. A command that crashes the chip gives n
 | `t ADDR N REPS CYC` | Write the buffer to ADDR, one word every CYC cycles | `OK` and the number of late writes |
 | `i COUNT GAP LEN` | Send COUNT marked Wi-Fi data frames of LEN bytes, one every GAP microseconds | `OK refused microseconds` |
 | `j MASK RATE` | `wifi_set_user_fixed_rate()`, for the frames of `i` | `OK 0` |
+| `v COUNT MS [LO HI]` | Find bursts of LO to HI samples (700 to 1300) in raw captures and send only the first 112 samples of each, 5.71 MSa/s. Stops after COUNT bursts or MS milliseconds | per burst a line `F micros level` and 112 words as in `c`; then `OK found captures ms` |
 | `ch N` | Select a Wi-Fi channel | `OK 1` |
 
 The buffer holds 7168 words. The sample rate of a capture is `160e6 * words / cycles`.

@@ -45,7 +45,8 @@ The CPU can poll the live receiver samples at `0x60009830`:
 | Burst length | 7168 samples (1.25 ms) at 10 bits, or 14,336 samples (2.51 ms) at 7 bits |
 | Loopback | The chip receives what it sends, 4 MSa/s both ways: 64-QAM at 1 MBd with 4.2 % EVM and 0 errors in 7168 symbols, no other equipment (`host/loopback.py`) |
 | Tuning | Any frequency in the band in steps of 977 Hz, receive and transmit (`Mon.tune`) |
-| Carrier offset | The chip measures it for each Wi-Fi frame: `0x60009800`, 1.7 kHz per step |
+| Carrier offset | The chip measures it for each Wi-Fi frame of 1 to 11 Mbit/s: `0x60009800`, 1.7 kHz per step |
+| Wi-Fi channel state information | 52 carriers from the raw preamble of OFDM frames. The chip finds about 150 preambles per second (command `v`), the PC pools about 40 to 50 for one estimate (`host/csi8266.py`). Frames not used for the estimate are predicted with a correlation of 0.98 to 0.999 |
 | Averaged bursts | 4 MSa/s complex, 0.82 ms, from the hardware correlator: about 5 dB better for weak signals, less aliasing (`Mon.avg_burst`) |
 | Passband | -3 dB near +/-9.7 MHz around the channel |
 | 64-QAM, 2 MBd | EVM 5.9 %, no wrong symbol in 2016, no equaliser |

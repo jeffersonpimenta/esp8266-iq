@@ -27,8 +27,10 @@
 //                           interrupts off; returns the number of late writes
 //   i COUNT GAP_US LEN      send marked Wi-Fi data frames, returns refused frames and microseconds
 //   j MASK RATE             wifi_set_user_fixed_rate(), for the frames of "i"
+//   v COUNT MS [LO HI]      find Wi-Fi bursts in the raw I/Q and send only their preambles
 //   ch N                    Wi-Fi channel
 #include <Arduino.h>
+#include <algorithm>
 #include <ESP8266WiFi.h>
 extern "C" {
 #include "user_interface.h"
@@ -349,6 +351,62 @@ static void on_frame(uint8_t *b, uint16_t len) {
   nlog++;
 }
 
+// Start of a burst of LO to HI samples in the captured buffer, or -1. The level is |I|+|Q| without the offset, in blocks of 16 samples;
+// the threshold is 2.5 times the median block, so frames may fill less than half of the capture.
+static int find_burst(uint32_t n, uint32_t lo, uint32_t hi, uint32_t *level) {
+  static uint16_t blk[MAXN / 16], srt[MAXN / 16];
+  int32_t si = 0, sq = 0;
+  auto I = [](uint32_t w) { return (int32_t)(w << 12) >> 22; };
+  auto Q = [](uint32_t w) { return (int32_t)(w << 22) >> 22; };
+  for (uint32_t i = 0; i < n; i += 8) { si += I(buf[i]); sq += Q(buf[i]); }
+  si /= (int32_t)(n / 8); sq /= (int32_t)(n / 8);
+  uint32_t nb = n / 16;
+  for (uint32_t b = 0; b < nb; b++) {
+    uint32_t a = 0;
+    for (uint32_t i = 0; i < 16; i++) { uint32_t w = buf[16 * b + i]; a += abs(I(w) - si) + abs(Q(w) - sq); }
+    blk[b] = srt[b] = a;
+  }
+  std::nth_element(srt, srt + nb / 2, srt + nb);
+  uint32_t th = srt[nb / 2] * 5 / 2;
+  for (uint32_t b = 1; b < nb;) {
+    if (blk[b] <= th) { b++; continue; }
+    uint32_t e = b, sum = 0;
+    while (e < nb && blk[e] > th) sum += blk[e++];
+    if (blk[b - 1] <= th && e < nb && (e - b) * 16 >= lo && (e - b) * 16 <= hi) {
+      // the first sample from which 8 samples together are above the threshold
+      uint32_t s = 16 * (b - 1);
+      for (; s < 16 * (b + 1); s++) {
+        uint32_t a = 0;
+        for (uint32_t i = 0; i < 8; i++) { uint32_t w = buf[s + i]; a += abs(I(w) - si) + abs(Q(w) - sq); }
+        if (2 * a > th) break;
+      }
+      *level = sum / (e - b);
+      return s;
+    }
+    b = e;
+  }
+  return -1;
+}
+
+// Preambles of Wi-Fi frames: capture, find the burst, send only PRE samples from the start of the burst on.
+static const uint32_t PRE = 112;
+static void preambles(uint32_t count, uint32_t ms, uint32_t lo, uint32_t hi) {
+  uint32_t t0 = millis(), found = 0, caps = 0;
+  while (found < count && millis() - t0 < ms) {
+    uint32_t us = micros(), level;
+    cap_uniform(0x60009830, buf, MAXN);
+    caps++;
+    int s = find_burst(MAXN, lo, hi, &level);
+    if (s >= 0 && s + PRE <= MAXN) {
+      Serial.printf("F %u %u\n", us + s * 28 / 160, level);
+      Serial.write((uint8_t *)(buf + s), PRE * 4);
+      found++;
+    }
+    yield();
+  }
+  Serial.printf("OK %u %u %u\n", found, caps, millis() - t0);
+}
+
 typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 
 static void run(char *s) {
@@ -478,6 +536,10 @@ static void run(char *s) {
   } else if (!strcmp(cmd, "j")) {
     // j MASK RATE: rate of the frames sent by "i"; MASK 0 is the default of the SDK
     Serial.printf("OK %d\n", wifi_set_user_fixed_rate(a[0], a[1]));
+  } else if (!strcmp(cmd, "v")) {
+    // v COUNT MS LO HI: preambles of bursts of LO to HI samples
+    if (!a[0] || a[0] > 5000 || a[1] > 60000) { Serial.println("ERR range"); return; }
+    preambles(a[0], a[1], n > 2 ? a[2] : 700, n > 3 ? a[3] : 1300);
   } else if (!strcmp(cmd, "ch")) {
     Serial.printf("OK %u\n", wifi_set_channel(a[0]));
   } else Serial.println("ERR cmd");

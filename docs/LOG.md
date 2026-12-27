@@ -817,3 +817,18 @@ On channels 1 and 6 the loss at full power grows with the length, so errors come
 
   Captures a and b, both on channel 1, agree at 0.9995; channel 11 differs from them (0.94). The offset agrees with the 30.1 kHz that the hardware reports for DSSS frames (`exp124`), which was not used here.
 - *Limits.* The estimate contains the filters of both boards. The channel must stay still while the frames are collected, 13 s here, mostly the serial transfer. Not compared with the ESP32's own channel state information yet.
+
+**The chip finds the preambles itself (`exp137`, command `v`).** The firmware captures 1.25 ms, looks for a burst of the right length with the level in blocks of 16 samples, and sends only the first 112 samples of it, 448 bytes instead of 28 kB.
+
+- *Speed.* 200 preambles in 1.34 s, about 150 per second, against about 3 captures per second before. The 40 frames for one estimate take 0.3 s instead of 13 s.
+- *Quality.* 79 of the 80 checked contain the training field; its position spreads over 1.2 us (1st to 99th percentile), the fit takes care of this. With the ESP32 silent 3 bursts in 880 captures were reported, probably other Wi-Fi traffic.
+- *Limits.* The burst must be 700 to 1300 samples long (123 to 228 us) and lie completely inside the capture. The chip does not check whose frame it is.
+
+**The fit got better and faster (`host/csi8266.py`).** Time, offset, gain and now also a DC term are solved by least squares for each frame. The captures of `exp136` are predicted at 0.998 to 0.999, before 0.995 to 0.997; the table above has the old values.
+
+**Both ends of the link compared (`exp138`).** The ESP8266 measured frames of the ESP32 (command `v`, two halves of about 50 frames), then the ESP32 measured frames of the ESP8266 (its own CSI). Channels 1, 6 and 11, two rounds.
+
+- *Each board with itself.* The same channel in the two rounds agrees at 0.999 or better on both boards, different channels at 0.982 to 0.993.
+- *Held-out frames* are predicted at 0.983 to 0.987, less than with the long captures; the reason was not looked for.
+- *One board with the other.* On the same channel 0.989 to 0.995. Taking the conjugate of the ESP32's values is worse in all 36 pairs, so the order of the carriers and the sign fit. For channels 1 and 6 the best partner is always the same channel on the other board. For channel 11 it is not: channel 6 fits as well (0.994 against 0.992 to 0.995).
+  The filters of the two boards are in the values and were not removed, so this is good agreement but not a proof of equal accuracy.
