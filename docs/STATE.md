@@ -69,10 +69,12 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 - Distortion of the transmitter: amplitude delay and phase step between passes (`exp97` to `exp102`)
 - Loopback and the output gain of the transmitter (`exp88` to `exp96`, `host/loopback.py`)
 
+- Self network analyser over the loopback (`exp113`): 2 dB baseband ripple, no reflections seen above 2.6 % reset-to-reset change
+
 ## Queue
 1. `tx_cont_en` with MAC packets
 2. Continuous full duplex: how long can transmit and receive run together, and what can the board measure with it (own frequency response, reflections of the antenna)
-3. With the user: a second board (the user has none for now)
+3. The second board is an ESP32-S3 with `firmware-peer`
 4. With the user: cabled test of gain stability (cable and at least 60 dB of attenuation)
 
 Not worth hunting for a DAC register: `0x60000a00` holds I2C and other digital functions, `0x60000e00` is I2S, `0x60000700` is RTC.

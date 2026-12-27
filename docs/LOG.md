@@ -696,3 +696,12 @@ The temperature is dropped from the queue.
 - *From a reset, the values written to the 4096 addresses made no difference* (0x00, 0x40, 0x80, 0xff; two rounds, shuffled, `exp112`). Only the resting value of register 27 counted, and whether it had been 0xff before.
 - In `exp109` and `exp110`, without resets in between, the block kept working with register 27 at 0, with two different curves for the same settings. So it has a state that depends on its history. Two explanations were tried, a table indexed by the amplitude and plain registers with hysteresis; `exp111` and `exp112` contradict both in the simple form.
 - No state gave a clearly better transmitter than the factory setting. Lower power with 0x0f (`exp106`) is the way to a linear output. Not followed further.
+
+**The chip as a network analyser of itself (`exp113`).** One loopback burst steps a tone through 32 offsets from about -9 to +9 MHz; the receiver measures level and phase of each. PBUS (7,1) = 0x40, attenuation 40 and 60, channels 1, 4, 7, 10, 11, 13 and 11 again. Only relative phase is known, one common phase is removed per burst.
+
+- *Control.* With the transmitter silent the same fit gives about -25 dB of an LSB, against +24 to +35 dB with the tone.
+- *Repeatability inside a run.* 0.01 to 0.1 dB and 0.1 to 0.2 degrees (medians). 20 attenuation steps change the level by 5.1 to 5.3 dB (5.12 expected).
+- *Baseband response.* 1.8 to 2.2 dB of ripple over the 18 MHz, nearly the same shape on all channels, so it belongs to the baseband of transmitter and receiver together. The delay is about 695 ns (707 ns in the run on channel 13); this includes the software loop and the ADC.
+  About 50 degrees of phase error stay after removing the delay; the reason was not looked into.
+- *Channels.* The mean level is 29.3 to 30.0 dB on channels 1, 4, 7 and 33.5 to 34.2 dB on 10, 11, 13. One round only; the cause of the step is not known.
+- *No sign of the surroundings.* The response on another channel differs from the first run by 1.4 to 2.8 %, but channel 11 measured again after a reset differs by 2.6 % too. Reflections of the antenna, if present, are below this. Nothing was moved near the board, so this is not a test of motion.
