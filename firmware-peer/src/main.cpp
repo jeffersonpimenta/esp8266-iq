@@ -10,6 +10,8 @@
 //   c ADDR N     N reads of ADDR at a constant rate, interrupts off: "BIN words cycles cpu_mhz", then the words
 //   u ADDR N REPS CYC   write the N loaded words to ADDR, one every CYC cycles, 100 ms at most: "OK" at the start, "OK late" at the end
 //   q N CYC      start the I/Q estimator and read two accumulators N times while it runs: "BIN words late cpu_mhz", then the words
+//   n CYC COUNT SHIFT   continuous narrowband I/Q, one sample every CYC cycles (300 to 91200), tuned by tone generator 1: "OK K", COUNT x int16 I, Q,
+//                then "END samples late lost clipped dead_cycles overflow". The first sample after each K misses dead_cycles
 //   l N          load words
 //   t COUNT GAP_US RATE LEN   send test frames, RATE is wifi_phy_rate_t; at low power
 #include <Arduino.h>
@@ -60,6 +62,40 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) acc(volatile uint32_t *ctl, 
   while (n--) { if ((int32_t)(cc() - next) > 0) late++; while ((int32_t)(cc() - next) < 0) {} p[0] = *r1; p[1] = *r2; p += 2; next += cyc; }
   portEXIT_CRITICAL(&mux); return late;
 }
+// Continuous narrowband receiver: the estimator mixes with tone generator 1 and adds up; the sum is read every CYC cycles. A run ends after 410 us, so
+// it is restarted every K samples, which costs DEAD cycles. This core reads, the other one sends.
+struct Ring { volatile uint32_t head, tail, count; volatile bool stop, done; };
+static Ring st;
+static void sender(void *) {
+  while (!st.stop && st.tail < st.count) {
+    uint32_t t = st.tail, n = st.head - t;
+    if (n < 64 && st.head < st.count) { vTaskDelay(1); continue; }
+    uint32_t o = t % MAXN; n = min<uint32_t>(min<uint32_t>(n, MAXN - o), 512);
+    size_t k = Serial.write((uint8_t *)(buf + o), 4 * n) / 4;
+    st.tail = t + k; if (!k) vTaskDelay(1);
+  }
+  st.done = true; vTaskDelete(NULL);
+}
+struct StreamResult { uint32_t late, lost, clipped, dead, runs; bool over; };
+static StreamResult IRAM_ATTR __attribute__((noinline)) stream(uint32_t cyc, uint32_t count, uint32_t shift) {
+  volatile uint32_t *ctl = (volatile uint32_t *)0x60006144, *ac = (volatile uint32_t *)0x60006148;
+  uint32_t c0 = (*ctl & 0xfffe0000) | 0x7fff << 2, K = 91200 / cyc, k = 0, pa = 0, pb = 0, pc = 0, pd = 0; StreamResult r = {};
+  *ctl = c0; *ctl = c0 | 1; *ctl = c0 | 3; uint32_t next = cc() + cyc, start = cc();
+  for (uint32_t i = 0; i < count; i++) {
+    if ((int32_t)(cc() - next) > (int32_t)(cyc / 8)) r.late++;
+    while ((int32_t)(cc() - next) < 0) {}
+    next += cyc; bool last = ++k >= K; if (last) portENTER_CRITICAL(&mux); uint32_t t0 = cc(), a = ac[0], b = ac[1], c = ac[2], d = ac[3];
+    if (t0 - start > 97500) r.lost++;
+    int32_t I = (int32_t)(a - pa + d - pd) >> shift, Q = (int32_t)(b - pb - c + pc) >> shift;
+    if (last) { *ctl = c0; *ctl = c0 | 1; *ctl = c0 | 3; start = cc(); portEXIT_CRITICAL(&mux); r.dead += start - t0; r.runs++; k = 0; pa = pb = pc = pd = 0; }
+    else { pa = a; pb = b; pc = c; pd = d; }
+    if (I != (int16_t)I) { I = I < 0 ? -32768 : 32767; r.clipped++; }
+    if (Q != (int16_t)Q) { Q = Q < 0 ? -32768 : 32767; r.clipped++; }
+    if (st.head - st.tail >= MAXN) { r.over = true; break; }
+    buf[st.head % MAXN] = (uint32_t)(uint16_t)I | (uint32_t)Q << 16; st.head = st.head + 1;
+  }
+  *ctl = c0; return r;
+}
 // Radio front end, RF and baseband blocks. Everything else (flash, eFuse, RTC, USB) must not be written.
 static bool radio(uint32_t a) { return !(a & 3) && ((a >= 0x60006000 && a < 0x60007000) || (a >= 0x6001c000 && a < 0x6001e000)); }
 static void out(const uint8_t *p, size_t n) { while (n) { size_t k = Serial.write(p, min<size_t>(n, 1024)); if (!k) return; p += k; n -= k; } }
@@ -98,6 +134,13 @@ static void run(char *s) {
     if (!a[0] || a[0] > MAXN / 2 || a[1] < 40) { Serial.println("ERR range"); return; }
     uint32_t l = acc((volatile uint32_t *)0x60006144, (volatile uint32_t *)0x60006148, (volatile uint32_t *)0x6000614c, buf, a[0], a[1]);
     Serial.printf("BIN %u %u %u\n", 2 * a[0], l, getCpuFrequencyMhz()); out((uint8_t *)buf, 8 * a[0]);
+  } else if (!strcmp(cmd, "n")) {
+    if (a[0] < 300 || a[0] > 91200 || !a[1] || a[2] > 24 || (uint64_t)a[0] * a[1] > 600ull * 240000000) { Serial.println("ERR range"); return; }
+    st.head = st.tail = 0; st.count = a[1]; st.stop = st.done = false; Serial.printf("OK %u\n", 91200 / a[0]); Serial.flush();
+    xTaskCreatePinnedToCore(sender, "sender", 4096, NULL, 5, NULL, 0);
+    StreamResult r = stream(a[0], a[1], a[2]); if (r.over) st.stop = true;
+    uint32_t t = millis(); while (!st.done && millis() - t < 3000) delay(1);
+    st.stop = true; Serial.printf("\nEND %u %u %u %u %u %u\n", st.head, r.late, r.lost, r.clipped, r.runs ? r.dead / r.runs : 0, r.over);
   } else if (!strcmp(cmd, "l")) {
     if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }
     Serial.println("OK"); Serial.setTimeout(3000); size_t g = Serial.readBytes((char *)buf, 4 * a[0]); Serial.printf(g == 4 * a[0] ? "OK %u\n" : "ERR short %u\n", g);
@@ -109,7 +152,9 @@ static void run(char *s) {
 }
 void setup() {
   buf = (uint32_t *)heap_caps_malloc(4 * MAXN, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  Serial.setRxBufferSize(4096);  Serial.setTxBufferSize(4096); Serial.setTxTimeoutMs(500); Serial.begin(115200);
+  Serial.setRxBufferSize(4096);  Serial.setTxBufferSize(4096); Serial.setTxTimeoutMs(500);
+  // begin() on core 0 puts the USB interrupt there; core 1 stays free for the time critical loops
+  static volatile bool up = false; xTaskCreatePinnedToCore([](void *) { Serial.begin(115200); up = true; vTaskDelete(NULL); }, "usb", 4096, NULL, 5, NULL, 0); while (!up) delay(1);
   WiFi.persistent(false); WiFi.mode(WIFI_STA); esp_wifi_set_ps(WIFI_PS_NONE); esp_wifi_set_max_tx_power(8);
   wifi_promiscuous_filter_t f = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL}; esp_wifi_set_promiscuous_filter(&f);
   esp_wifi_set_promiscuous_rx_cb(on_frame); esp_wifi_set_promiscuous(true); esp_wifi_set_channel(11, WIFI_SECOND_CHAN_NONE);

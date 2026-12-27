@@ -909,3 +909,18 @@ This corrects the row "Live I/Q in one register" above: there is no register wit
   A wrong symbol sequence gives 170 % or more. A first run failed completely: without `start_tx_tone` before the first word only the leak of the oscillator leaves the ESP8266.
 
 With `exp146` there is now a QAM link in both directions between an ESP8266 and an ESP32-S3, made only with the tone generator and the receiver registers of the two chips.
+
+**Continuous reception on the ESP32-S3 (`exp153` to `exp156`, `host/s3stream.py`).** Command `n` of `firmware-peer`: the estimator mixes with the tone generator and adds up, one core reads the sums at a fixed rate and the other sends them over USB. The frequency is set in steps of 39 kHz.
+
+- *No endless run found (`exp153`).* 33 combinations of length and the bits 17 to 20 of the control word: all had stopped 3 ms after the start. So the run is restarted about every 380 us, inside a critical section. This costs 124 to 128 CPU cycles, 0.5 us, or 0.14 % of the time. The sample that loses it is scaled up; the sample times stay regular.
+- *Two faults of the first version (`exp154`).* A restart sometimes took 16 us and the phase was useless: interrupts ran on the reading core. The USB interrupt now lives on the other core. At 200 kSa/s USB does not keep up and the stream breaks off.
+- *Is anything missing? (`exp155`)* Steady tone, about 42 kHz off the centre, 20 s each:
+
+  | Rate | Samples | Phase step if one sample were lost | Largest step seen |
+  |---|---|---|---|
+  | 100 kSa/s | 2,000,000 | 2.69 rad | 1.20 rad |
+  | 170 kSa/s | 3,399,433 | 1.54 rad | 0.41 rad |
+
+  No step above half of the expected one. With one sample removed on purpose the same test finds it. At 170 kSa/s one sample was read late.
+- *Data (`exp156`).* The ESP8266 sent 100,000 random bits as 2-FSK at 20 kBd without a pause (5 s, command `m`), and the S3 streamed at 170 kSa/s. Timing found blindly, one alignment per message. Four messages: **0 errors in 400,000 bits**; compared with wrong bits, half are errors. An earlier session of the same test, stopped by a time limit after two messages, had 7 errors in the first and 0 in the second; where the 7 were was not recorded.
+- *Clocks.* The bit timing drifts by 12.9 to 15.2 ppm, which is 32 to 37 kHz at 2462 MHz. The carriers are about 33 kHz apart, so both agree, as they must if each chip takes carrier and bit clock from one crystal.
