@@ -924,3 +924,18 @@ With `exp146` there is now a QAM link in both directions between an ESP8266 and 
   No step above half of the expected one. With one sample removed on purpose the same test finds it. At 170 kSa/s one sample was read late.
 - *Data (`exp156`).* The ESP8266 sent 100,000 random bits as 2-FSK at 20 kBd without a pause (5 s, command `m`), and the S3 streamed at 170 kSa/s. Timing found blindly, one alignment per message. Four messages: **0 errors in 400,000 bits**; compared with wrong bits, half are errors. An earlier session of the same test, stopped by a time limit after two messages, had 7 errors in the first and 0 in the second; where the 7 were was not recorded.
 - *Clocks.* The bit timing drifts by 12.9 to 15.2 ppm, which is 32 to 37 kHz at 2462 MHz. The carriers are about 33 kHz apart, so both agree, as they must if each chip takes carrier and bit clock from one crystal.
+
+**The ESP32-S3 hears itself: loopback found (`exp157` to `exp163`, `host/s3loop.py`).** This replaces the "no simple loopback" of `exp150`. The ROM has the same set of functions as that of the ESP8266: PBUS debug mode, forced PBUS words, a loopback switch.
+
+- *The switch.* `rom_loopback_mode_en(1)` (`0x40005da8`) after `rom_pbus_debugmode()`. In the final setting the tone is at 74.5 dB with it and at the noise, 2 to 7 dB, without it (`exp162`).
+- *What went wrong first (`exp158` to `exp160`).* With the words we chose for `rom_set_loopback_gain` the image was as strong as the signal and the response jumped by 10 dB from point to point. The mean of I was -507, the end of the converter range: one branch was stuck. The offset words could not move it.
+- *What works (`exp161`).* PBUS words (0,1) = 0x184, (1,1) = 0x1f9, (1,2) = 0, (5,1) = 0, (4,1) = 0x7f, then the offset words (2,1), (3,1), (2,2), (3,2) by bisection. Of 48 combinations only this one and the one with (1,2) = 0x10 were both strong and clean. Means of I and Q: `0x6000615c`, `0x60006160`; total power: `0x60006164` (as in `rom_dc_iq_est`).
+- *Linearity (`exp162`).* 0 to 60 steps of the attenuator lower the level by 14.27 dB, 0.24 dB per step. Spread 0.07 to 0.2 %, image -24 to -25.5 dB. Beyond 60 steps the image grows to -14.5 dB at 120.
+- *Response.* Within 9 MHz of the centre 0.31 dB rms on channels 1, 6 and 11; beyond 10 MHz the channel filter, -40 dB at 20 MHz. Two complete setups agree to 0.011 to 0.022 dB and 0.001 rad.
+- *Delay (`exp163`).* 264 ns, measured with steps of 156 kHz. The 1870 ns printed by `exp162` is an alias: steps of 1.25 MHz repeat every 800 ns, and 1870 = 264 + 2 x 800 within the error.
+- *It is not silent.* The ESP8266 hears the tone in loopback, 40 dB over its noise without attenuation and 30 dB with 40 steps; the ordinary transmitter gives 59.5 dB with 40 steps. Its AGC was running, so these are not calibrated.
+
+| | ESP8266 (`exp113`) | ESP32-S3 (`exp162`) |
+|---|---|---|
+| Ripple | about 2 dB over 18 MHz | 0.31 dB rms over 18 MHz |
+| Repeatability | 0.1 dB and 0.2 degrees within a run | 0.02 dB and 0.06 degrees between setups |
