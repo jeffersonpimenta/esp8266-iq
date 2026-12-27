@@ -101,4 +101,4 @@ That is absence of evidence, not proof that they do not exist.
 - PBUS (4,1), (5,1) [HW]: DC offset of I and Q of the receiver, fine words (4,2), (5,2) (`exp90`).
 - Bits 17:10 of the tone generator are a signed number: attenuation 0 to 127 steps of 0.25 dB; beyond that the output is at full power again (`exp89`).
 - Analog block 119, register 15 [HW]: 0x2a as found; bit 1 bypasses the predistortion block, bit 2 is its write strobe, bits 1 and 3 must be 1 for an output. Registers 27 (data), 5 and 6 (address), 8 (scale) belong to the block. The function of its memory is not understood (`exp107` to `exp112`).
-- Analog block 100, register 4 [HW]: 0x4a on channels 1 to 7, 0x49 on 8 to 13; 0x49 gives 2.9 dB more loopback level than 0x4a (`exp116`). Read with `0x40007268(block, host 0, register)`.
+- Analog block 100, register 4 [HW]: tuning value set by the PHY at a channel change, usually 0x4a on channels 1 to 7, 0x49 on 8 to 13; 0x49 gives 2.9 dB more loopback level than 0x4a (`exp116` to `exp118`). Read with `0x40007268(block, host 0, register)`.

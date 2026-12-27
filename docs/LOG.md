@@ -712,3 +712,15 @@ The temperature is dropped from the queue.
 - Swap test (`exp116`): block 100, register 4 is 0x4a up to channel 7 and 0x49 from 8. Writing 0x49 on channel 7 raises the level by 2.9 dB, writing 0x4a on channel 8 lowers it by 2.9 dB, and it returns when the value is put back; two rounds each. Block 119 register 26 has no effect.
 - Block 98 register 5 and block 106 register 5 read back the same value they had, so the swap did not test them.
 - Not known yet: whether the register acts on the transmitter, the receiver or both. A tuning setting that follows the channel is the obvious guess [Hyp]. The second board can tell.
+
+**Block 100, register 4 is a tuning value that the PHY works out at each channel change (`exp117`, `exp118`).** This corrects the entry above: it is not a fixed table by channel. Over five resets channels 1 and 6 always gave 0x4a and 8, 9, 13 always 0x49, but channel 7 gave 0x4a nine times and 0x49 once, in one session. Channel 7 is at the edge.
+
+Loopback level in dB for the low four bits, up and down averaged, at most 0.23 dB apart:
+
+| Channel | 0 | 2 | 4 | 6 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 36.2 | 36.2 | 36.0 | 35.5 | 33.8 | 32.0 | 29.3 | 25.0 | 17.4 | 16.3 | 22.3 | 25.7 |
+| 7 | 37.4 | 37.5 | 37.4 | 36.8 | 34.8 | 33.0 | 30.2 | 26.4 | 22.2 | 22.0 | 24.6 | 26.9 |
+| 13 | 39.8 | 39.9 | 39.8 | 39.0 | 36.6 | 34.4 | 31.4 | 28.4 | 26.5 | 27.5 | 29.0 | 30.6 |
+
+The curve is a smooth notch with its minimum at 12 to 13, not a peak. The factory value lies on the slope, 5 to 7 dB below the loopback maximum. The loopback path is not the antenna path, so this does not say that another value is better for the radio. For loopback measurements that must be compared, set this register to a fixed value.

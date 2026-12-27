@@ -71,7 +71,10 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Self network analyser over the loopback (`exp113`): 2 dB baseband ripple, no reflections seen above 2.6 % reset-to-reset change
 
+- Loopback level depends on a tuning value in analog block 100, register 4 (`exp114` to `exp118`)
+
 ## Queue
+0. With the second board (`firmware-peer`, command `i` of the monitor; set `RFMON_PORT`): block 100 register 4 on the air, frame power and loss, `tx_cont_en`
 1. `tx_cont_en` with MAC packets
 2. Continuous full duplex: how long can transmit and receive run together, and what can the board measure with it (own frequency response, reflections of the antenna)
 3. The second board is an ESP32-S3 with `firmware-peer`
