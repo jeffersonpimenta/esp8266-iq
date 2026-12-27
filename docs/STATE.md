@@ -73,7 +73,11 @@ Find and document hidden radio functions of the ESP8266EX: RX IQ, TX IQ, dump en
 
 - Loopback level depends on a tuning value in analog block 100, register 4 (`exp114` to `exp118`)
 
+- Channel state information on the ESP8266 from raw I/Q (`exp133` to `exp136`, `host/csi8266.py`)
+- Free tuning with real frames (`exp132`), loss at 54 Mbit/s against length (`exp131`)
+
 ## Queue
+- Faster channel estimate: transfer only the preamble (find the burst on the chip), then compare with the ESP32 in the other direction
 0. With the second board (`firmware-peer`, `host/peer.py`): channel state information as a motion sensor (needs a run with nobody near and a run with known motion); the remaining loss at 54 Mbit/s. Done: link, block 100 register 4 (receiver only), all rates both ways, carrier offset, transmit power (`exp119` to `exp128`)
 1. With the HackRF: does `tx_cont_en` leave a carrier on between frames? (With frames it only makes the receiver deaf, `exp121` to `exp123`.) Meaning of the offset field after OFDM frames (`exp124`)
 2. Continuous full duplex: how long can transmit and receive run together, and what can the board measure with it (own frequency response, reflections of the antenna)

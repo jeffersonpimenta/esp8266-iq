@@ -801,3 +801,19 @@ Not a proof yet: when the person really moved was not recorded, there is one rec
 On channels 1 and 6 the loss at full power grows with the length, so errors come evenly along the frame, as distortion would give; at 10 dBm it depends much less on it. About 6 % is lost even for the shortest frames at both limits; the reason is open. Channels 11 and 13 arrive 4 and 7 dB weaker here and at 10 dBm are close to the noise limit. The better limit depends on the link: 10 dBm only for long frames on a strong link.
 
 **Free tuning works for complete Wi-Fi frames (`exp132`).** The ESP8266 stays set to channel 1 or 11 and is moved with `Mon.tune()` to the frequency of another channel, where the ESP32 is. Two rounds of 50 frames at 6 Mbit/s each way: 94 to 100 % arrive in both directions, with an RSSI at most 5 dB from the normal channel change. Without the retuning nothing arrives. So frames can be sent and received with the synthesizer set by hand.
+
+**Channel state information on the ESP8266 itself (`exp133` to `exp136`, `host/preamble.py`, `host/csi8266.py`).** We know of no call in the SDK for this. The raw I/Q contains the preamble of OFDM frames, and the known long training field gives the channel on its 52 carriers.
+
+- *Wrong way first.* Captures started by the AGC (`g`) do not contain the training field where we looked: the correlation, 0.40, is the same with a wrong sequence. Free running captures of 1.25 ms while the ESP32 sends a frame about every millisecond do.
+- *Found (`exp135`).* Correlation 0.80 with a flat channel, at the same place in all 20 frames checked (14.2 to 14.4 us after the start of the window). Controls: wrong sequence 0.37, conjugate signal 0.41.
+- *The sampling is too slow, and it still works.* 5.71 MSa/s for a signal of about 17 MHz, so carriers fold onto each other; the known sequence separates them. One frame has about 43 samples for 52 unknowns, so about 40 frames are pooled, with time, frequency offset, phase and gain fitted for each frame.
+- *Checks (`exp136`).* Half of the frames makes the estimate, the other half is predicted:
+
+  | Capture | Frames | Held-out fit, flat channel | Held-out fit, estimate | Two halves agree | Offset, kHz |
+  |---|---|---|---|---|---|
+  | a, channel 1 | 38 | 0.976 | 0.997 | 0.9998 | 30.6 |
+  | b, channel 1 | 42 | 0.979 | 0.996 | 0.9997 | 29.4 |
+  | c, channel 11 | 44 | 0.946 | 0.995 | 0.9980 | 30.7 |
+
+  Captures a and b, both on channel 1, agree at 0.9995; channel 11 differs from them (0.94). The offset agrees with the 30.1 kHz that the hardware reports for DSSS frames (`exp124`), which was not used here.
+- *Limits.* The estimate contains the filters of both boards. The channel must stay still while the frames are collected, 13 s here, mostly the serial transfer. Not compared with the ESP32's own channel state information yet.
