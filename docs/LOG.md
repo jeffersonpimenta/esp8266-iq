@@ -776,3 +776,13 @@ The curve is a smooth notch with its minimum at 12 to 13, not a peak. The factor
 
   At high power the loss fits compression, as with our own 64-QAM (`exp106`); at low power the noise takes over. About 10 dBm is best here, and even there 28 of 180 are lost. One board, one distance.
 - *Channel state information.* The ESP32 delivers 64 values for each OFDM frame of the ESP8266, none for 1 to 11 Mbit/s. Inside a run of 0.15 s the frames match each other at 0.96 to 0.998 (1 is equal). Between rounds the match fell to between 0.54 and 0.97, and the RSSI, steady within 1 dB in the earlier experiments, moved over 18 dB. Something near the boards changed; what, is not known.
+
+**Channel state information as a motion sensor, first recording (`exp129`).** Bursts of 12 frames at 6 Mbit/s from the ESP8266, about 7 per second, received by the ESP32. The measure is the change of the normalised amplitude over 52 carriers in one second.
+
+| Recording | Bursts | Median | 90th percentile | Maximum | RSSI spread (standard deviation) |
+|---|---|---|---|---|---|
+| Person near, asked to be still, 60 s | 434 | 0.028 | 0.054 | 0.12 | 0.8 dB |
+| Person asked to walk between the boards for a minute and then stand still, 180 s | 1303 | 0.082 | 0.244 | 0.71 | 2.2 dB |
+
+In windows of 3 s, 41 of 60 of the second recording are above the 99th percentile of the first. The others fall back to the level of the still recording, so it is not a drift. The activity is spread over the whole recording, with quiet gaps of 3 to 9 s, and does not show the one minute that was asked for.
+Not a proof yet: when the person really moved was not recorded, there is one recording of each kind, and the threshold comes from a single quiet minute. The raw recordings are not in the repository.
