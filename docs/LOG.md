@@ -970,3 +970,7 @@ With `exp146` there is now a QAM link in both directions between an ESP8266 and 
 - *Privacy.* Addresses are only hashed to count devices. The raw captures and contents stay out of the repository.
 
 **802.15.4 (Zigbee, Thread): transmitter and receiver (`exp168`, `host/zigbee.py`).** O-QPSK with half sine pulses has a constant envelope, so the tone generator of the ESP8266 can send it. A marked frame of 16 bytes on 2460 MHz (channel 22), reduced output word 0x0f, repeated for 0.27 s: the S3 caught and decoded 16 of 16 captures with a good checksum and the right content, at gain 30 and 50. With the transmitter off 0 of 16; preamble score 0.94 to 0.97 against 0.32 to 0.34. So an ESP8266 can send valid 802.15.4 frames.
+
+**No Zigbee or Thread traffic found here (`exp169`).** Passive scan of all 16 channels with the ESP32-S3, gain 60: 2.5 s per channel, then 12 s per channel with a shorter capture. In the long scan 2445 bursts were caught and none has a preamble: the best score is 0.38, the level of noise, against 0.97 for the test frame.
+Control with the settings of the long scan: the frame of the ESP8266 is recognised in 7 of 8 captures and in 0 of 8 with the transmitter off; the checksum is good in only 2 of 8. The likely reason is that two runs often cut the frame, so this scan can find a network but is not made to read it.
+Limits: part of the time goes into the transfer of the 4 to 19 other bursts per second, and devices may stay silent longer than 12 s. No beacon requests were sent.
