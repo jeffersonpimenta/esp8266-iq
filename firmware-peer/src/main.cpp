@@ -9,6 +9,7 @@
 //   x ADDR A0 .. A7   call a function;  f  address of the table of hidden PHY functions (factory.cpp)
 //   c ADDR N     N reads of ADDR at a constant rate, interrupts off: "BIN words cycles cpu_mhz", then the words
 //   u ADDR N REPS CYC   write the N loaded words to ADDR, one every CYC cycles, 100 ms at most: "OK" at the start, "OK late" at the end
+//   q N CYC      start the I/Q estimator and read two accumulators N times while it runs: "BIN words late cpu_mhz", then the words
 //   l N          load words
 //   t COUNT GAP_US RATE LEN   send test frames, RATE is wifi_phy_rate_t; at low power
 #include <Arduino.h>
@@ -52,6 +53,13 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) play(volatile uint32_t *reg,
   }
   portEXIT_CRITICAL(&mux); return late;
 }
+// Starts the I/Q estimator and reads two of its accumulators again and again while it runs; two words per sample
+static uint32_t IRAM_ATTR __attribute__((noinline)) acc(volatile uint32_t *ctl, volatile uint32_t *r1, volatile uint32_t *r2, uint32_t *p, uint32_t n, uint32_t cyc) {
+  uint32_t c = (*ctl & 0xfffe0000) | 0x7fff << 2, late = 0; portENTER_CRITICAL(&mux);
+  *ctl = c; *ctl = c | 1; *ctl = c | 3; uint32_t next = cc() + 100;
+  while (n--) { if ((int32_t)(cc() - next) > 0) late++; while ((int32_t)(cc() - next) < 0) {} p[0] = *r1; p[1] = *r2; p += 2; next += cyc; }
+  portEXIT_CRITICAL(&mux); return late;
+}
 // Radio front end, RF and baseband blocks. Everything else (flash, eFuse, RTC, USB) must not be written.
 static bool radio(uint32_t a) { return !(a & 3) && ((a >= 0x60006000 && a < 0x60007000) || (a >= 0x6001c000 && a < 0x6001e000)); }
 static void out(const uint8_t *p, size_t n) { while (n) { size_t k = Serial.write(p, min<size_t>(n, 1024)); if (!k) return; p += k; n -= k; } }
@@ -85,6 +93,11 @@ static void run(char *s) {
   } else if (!strcmp(cmd, "c")) {
     if (!a[1] || a[1] > MAXN) { Serial.println("ERR n"); return; }
     uint32_t c = cap(a[0], buf, a[1]); Serial.printf("BIN %u %u %u\n", a[1], c, getCpuFrequencyMhz()); out((uint8_t *)buf, 4 * a[1]);
+  } else if (!strcmp(cmd, "q")) {
+    // q N CYC: N pairs of the accumulators at 0x60006148 and 0x60006150, one pair every CYC cycles; the run lasts 410 us
+    if (!a[0] || a[0] > MAXN / 2 || a[1] < 40) { Serial.println("ERR range"); return; }
+    uint32_t l = acc((volatile uint32_t *)0x60006144, (volatile uint32_t *)0x60006148, (volatile uint32_t *)0x60006150, buf, a[0], a[1]);
+    Serial.printf("BIN %u %u %u\n", 2 * a[0], l, getCpuFrequencyMhz()); out((uint8_t *)buf, 8 * a[0]);
   } else if (!strcmp(cmd, "l")) {
     if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }
     Serial.println("OK"); Serial.setTimeout(3000); size_t g = Serial.readBytes((char *)buf, 4 * a[0]); Serial.printf(g == 4 * a[0] ? "OK %u\n" : "ERR short %u\n", g);

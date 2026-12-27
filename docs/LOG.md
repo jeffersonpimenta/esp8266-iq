@@ -868,3 +868,24 @@ New random symbols in each of six captures, carrier off between them (`exp146`):
 - Attenuation again (`exp143`, second run): 0 to 120 steps, 26.9 dB in both directions, straight above 24 steps.
 
 So the transmit method is not special to the ESP8266. For the S3 it is not the best way: [esp32-iq-tx](https://github.com/whstudio123/esp32-iq-tx) plays real I and Q samples from the RF memory of the chip, OFDM included. The tone word needs only one register and one function call, and it shows that both chips share this block.
+
+**The hardware correlator exists on the ESP32-S3 too, twice as fast (`exp147` to `exp149`, `host/s3est.py`).** Found in `ram_iq_est_enable` and `rxiq_get_mis` of the PHY library.
+
+| | ESP8266 | ESP32-S3 |
+|---|---|---|
+| Control | `0x6000057c` | `0x60006144` [HW], also bit 26 of `0x60006140` and bits 20:19 = 10 of `0x60006144` [RE] |
+| Layout: bits 0 and 1 start, 16:2 length | yes | the same [HW] |
+| Accumulators a, b, c, d | `0x60000580` to `0x6000058c` | `0x60006148`, `4c`, `50`, `54` [HW] |
+| Positive frequency (a+d, b-c), negative (a-d, b+c) | yes | the same [HW] |
+| Done | bit 31 of the control word | bit 16 of `0x60006174` [RE, HW] |
+| Sample rate | 40 MSa/s | 80 MSa/s [HW] |
+
+- *Test (`exp149`).* The ESP8266 sent tones at +1.25, +5, -3.125, +7.5 and -7.5 MHz. The scan of the S3 had its peak at the right place, sign included, each time. Image -28.5 to -31 dB, everything else at least 28.5 dB down, 40 dB above the scan without a tone.
+- *Sample rate.* The level falls with the length of the run, because the boards are 30 kHz apart, and the two extra frequency bits change this. One fit to 24 values gives 80 MSa/s with an rms error of 14; 20, 40 and 160 MSa/s give more than 200. The fit puts the boards 31 kHz apart, which agrees with the earlier measurements.
+- *A false start (`exp147`).* The first scan showed all peaks about 1 MHz too low, and noisy. The S3 had not been reset after the tone experiments and its AGC was running. After a reset and with a forced gain this was gone; which of the two mattered was not tested. Reset the S3 after `phy_txtone_start`.
+- *Forced gain.* `phy_force_rx_gain(1, index)` works: 20 steps less lowered the level by 18 to 20 dB (`exp148`).
+
+So the S3 has a tuned receiver behind a few registers, with the same method as on the ESP8266.
+
+**Power meter yes, simple loopback no (`exp150`).** `meas_tone_pwr_db(attenuation, frequency, 20)` on the S3 reads 14, -7, -55, -105, -129, -138, -139 for attenuations 0 to 120 in steps of 20, repeatable within 3. It falls with the power as on the ESP8266, with another scale, and is flat below about 100; the unit is not calibrated.
+While the tone of `phy_txtone_start` was on, the estimator saw the same small value for every attenuation, so the receiver does not hear the transmitter in this state. On the ESP8266 it needs the PBUS debug mode; that was not tried here.
