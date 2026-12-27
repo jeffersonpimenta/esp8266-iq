@@ -832,3 +832,21 @@ On channels 1 and 6 the loss at full power grows with the length, so errors come
 - *Held-out frames* are predicted at 0.983 to 0.987, less than with the long captures; the reason was not looked for.
 - *One board with the other.* On the same channel 0.989 to 0.995. Taking the conjugate of the ESP32's values is worse in all 36 pairs, so the order of the carriers and the sign fit. For channels 1 and 6 the best partner is always the same channel on the other board. For channel 11 it is not: channel 6 fits as well (0.994 against 0.992 to 0.995).
   The filters of the two boards are in the values and were not removed, so this is good agreement but not a proof of equal accuracy.
+
+**Which hidden functions of the ESP8266 exist on the ESP32-S3? (`exp139` to `exp143`)** The PHY library of the S3 still has its symbol names. After removing prefixes such as `rom_` and `ram_`, many functions have the same name on both chips, among them
+`get_adc_rand`, `start_tx_tone`, `stop_tx_tone`, `meas_tone_pwr_db`, `set_rf_freq_offset`, `set_loopback_gain`, `iq_est_enable`, `pbus_force_test`, `set_txcap_reg` and `read_hw_noisefloor`. `firmware-peer` got commands to read, write, call and capture; writes are limited to the radio blocks.
+
+| Function or property | ESP8266 | ESP32-S3 | Replicates |
+|---|---|---|---|
+| Live I/Q in one register | `0x60009830`, 20 bits | no such word in 1536 words of the radio blocks (`exp139`) | no |
+| Tone generator word | `0x600005b8`, second `0x600005bc` | `0x60006040`, second `0x60006044` [HW] | yes |
+| Fields: bit 18 on, 17:10 minus the attenuation, 9:0 frequency | yes | yes [HW] | yes |
+| Frequency step | 78.125 kHz (80 MHz / 1024) | 156.25 kHz (160 MHz / 1024), and two more bits of 39 kHz in `0x60006050` | yes, other scale |
+| Attenuation step | 0.25 dB | 0.23 to 0.25 dB above 24 steps, compressed below | yes |
+| Two tones at the same time | yes | yes | yes |
+| Synthesizer offset, `set_rf_freq_offset` | yes | yes, 200 kHz asked, 199.5 kHz measured | yes |
+
+- *Raw I/Q, negative.* The only word with many live bits is `0x600060c0`, and it just toggles between two values, with or without a tone (`exp140`). `phy_get_adc_rand` of the S3 does not read samples; it switches the ADC to the random number generator. Other projects read I/Q on the S3 through a capture engine that writes to memory
+  (see [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)); this was not repeated here.
+- *Tone (`exp141`).* `phy_txtone_start(MHz, offset, power)` starts it, `phy_txtone_stop()` ends it. The ESP8266, tuned 1 MHz lower, heard it at 1031 kHz (the boards are 30 kHz apart), 37 dB above the strongest line of the control. It disappeared after each stop.
+- *Attenuation (`exp143`).* With the AGC of the ESP8266 the level seems constant, so the gain was fixed. Eleven steps, up and down, within 1.3 dB of each other.

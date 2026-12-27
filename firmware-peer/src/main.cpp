@@ -5,6 +5,11 @@
 //   z            clear the log
 //   o            "OK lines test_frames other_frames crc_errors", then: us seq rssi noise rate sig_mode len
 //   k            "OK lines", then for the last CSI records: us seq rssi noise bytes hex
+//   r ADDR [N]   read words;  w ADDR VAL  write a word (radio blocks only);  s ADDR WORDS READS  "and:or" of repeated reads
+//   x ADDR A0 .. A7   call a function;  f  address of the table of hidden PHY functions (factory.cpp)
+//   c ADDR N     N reads of ADDR at a constant rate, interrupts off: "BIN words cycles cpu_mhz", then the words
+//   u ADDR N REPS CYC   write the N loaded words to ADDR, one every CYC cycles, 100 ms at most: "OK" at the start, "OK late" at the end
+//   l N          load words
 //   t COUNT GAP_US RATE LEN   send test frames, RATE is wifi_phy_rate_t; at low power
 #include <Arduino.h>
 #include <WiFi.h>
@@ -27,9 +32,33 @@ static void on_csi(void *, wifi_csi_info_t *i) {
   Csi &c = csi[ncsi % 32]; c.us = i->rx_ctrl.timestamp; c.rssi = i->rx_ctrl.rssi; c.noise = i->rx_ctrl.noise_floor; c.seqctl = i->rx_seq;
   c.len = min<int>(i->len, 384); memcpy(c.d, i->buf, c.len); ncsi = ncsi + 1;
 }
+extern "C" const void *const factory_table[];
+static const uint32_t MAXN = 16384;
+static uint32_t *buf;
+static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+static inline uint32_t cc() { uint32_t c; asm volatile("rsr %0, ccount" : "=a"(c)); return c; }
+static uint32_t IRAM_ATTR __attribute__((noinline)) cap(uint32_t reg, uint32_t *p, uint32_t n) {
+  uint32_t *e = p + n, t; portENTER_CRITICAL(&mux); uint32_t c = cc();
+  asm volatile("1: memw\n l32i %0, %2, 0\n s32i %0, %1, 0\n addi %1, %1, 4\n bne %1, %3, 1b\n" : "=&a"(t), "+a"(p) : "a"(reg), "a"(e) : "memory");
+  c = cc() - c; portEXIT_CRITICAL(&mux); return c;
+}
+// One word every CYC cycles, REPS passes of the buffer, interrupts off; returns the late writes
+static uint32_t IRAM_ATTR __attribute__((noinline)) play(volatile uint32_t *reg, const uint32_t *p, uint32_t n, uint32_t reps, uint32_t cyc) {
+  uint32_t late = 0; portENTER_CRITICAL(&mux); uint32_t next = cc() + 200;
+  while (reps--) for (uint32_t i = 0; i < n; i++) {
+    uint32_t v = p[i]; if ((int32_t)(cc() - next) > 0) late++;
+    while ((int32_t)(cc() - next) < 0) {}
+    *reg = v; next += cyc;
+  }
+  portEXIT_CRITICAL(&mux); return late;
+}
+// Radio front end, RF and baseband blocks. Everything else (flash, eFuse, RTC, USB) must not be written.
+static bool radio(uint32_t a) { return !(a & 3) && ((a >= 0x60006000 && a < 0x60007000) || (a >= 0x6001c000 && a < 0x6001e000)); }
+static void out(const uint8_t *p, size_t n) { while (n) { size_t k = Serial.write(p, min<size_t>(n, 1024)); if (!k) return; p += k; n -= k; } }
+typedef uint32_t (*fn_t)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static void run(char *s) {
-  uint32_t a[4] = {0}; int n = 0; char *cmd = strtok(s, " "); if (!cmd) return;
-  for (char *t; n < 4 && (t = strtok(NULL, " "));) a[n++] = strtoul(t, NULL, 0);
+  uint32_t a[10] = {0}; int n = 0; char *cmd = strtok(s, " "); if (!cmd) return;
+  for (char *t; n < 10 && (t = strtok(NULL, " "));) a[n++] = strtoul(t, NULL, 0);
   if (!strcmp(cmd, "p")) { uint8_t ch; wifi_second_chan_t x; esp_wifi_get_channel(&ch, &x); Serial.printf("OK peer1 heap=%u ch=%u\n", ESP.getFreeHeap(), ch); }
   else if (!strcmp(cmd, "ch")) Serial.printf("OK %d\n", esp_wifi_set_channel(a[0], WIFI_SECOND_CHAN_NONE));
   else if (!strcmp(cmd, "z")) { nrec = nother = nbad = ncsi = 0; Serial.println("OK"); }
@@ -45,16 +74,35 @@ static void run(char *s) {
     esp_wifi_config_80211_tx_rate(WIFI_IF_STA, (wifi_phy_rate_t)a[2]); uint32_t bad = 0;
     for (uint32_t i = 0; i < a[0]; i++) { memcpy(f + 28, &i, 4); if (esp_wifi_80211_tx(WIFI_IF_STA, f, a[3], true)) bad++; if (a[1] >= 5000) delay(a[1] / 1000); else delayMicroseconds(a[1]); }
     Serial.printf("OK %u\n", bad);
+  } else if (!strcmp(cmd, "r")) { Serial.print("OK"); for (uint32_t i = 0; i < (n > 1 ? a[1] : 1); i++) Serial.printf(" %08x", *(volatile uint32_t *)(a[0] + 4 * i)); Serial.println(); }
+  else if (!strcmp(cmd, "w")) { if (!radio(a[0])) { Serial.println("ERR address"); return; } *(volatile uint32_t *)a[0] = a[1]; Serial.printf("OK %08x\n", *(volatile uint32_t *)a[0]); }
+  else if (!strcmp(cmd, "x")) { uint32_t v = ((fn_t)a[0])(a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]); Serial.printf("OK %08x\n", v); }
+  else if (!strcmp(cmd, "f")) Serial.printf("OK %08x\n", (uint32_t)factory_table);
+  else if (!strcmp(cmd, "s")) {
+    Serial.print("OK");
+    for (uint32_t i = 0; i < a[1]; i++) { volatile uint32_t *q = (volatile uint32_t *)(a[0] + 4 * i); uint32_t lo = ~0u, hi = 0; for (uint32_t k = 0; k < a[2]; k++) { uint32_t v = *q; lo &= v; hi |= v; } Serial.printf(" %08x:%08x", lo, hi); }
+    Serial.println();
+  } else if (!strcmp(cmd, "c")) {
+    if (!a[1] || a[1] > MAXN) { Serial.println("ERR n"); return; }
+    uint32_t c = cap(a[0], buf, a[1]); Serial.printf("BIN %u %u %u\n", a[1], c, getCpuFrequencyMhz()); out((uint8_t *)buf, 4 * a[1]);
+  } else if (!strcmp(cmd, "l")) {
+    if (!a[0] || a[0] > MAXN) { Serial.println("ERR n"); return; }
+    Serial.println("OK"); Serial.setTimeout(3000); size_t g = Serial.readBytes((char *)buf, 4 * a[0]); Serial.printf(g == 4 * a[0] ? "OK %u\n" : "ERR short %u\n", g);
+  } else if (!strcmp(cmd, "u")) {
+    // at most 100 ms, below the interrupt watchdog
+    if (!radio(a[0]) || !a[1] || a[1] > MAXN || !a[2] || !a[3] || (uint64_t)a[1] * a[2] * a[3] > 100000ull * getCpuFrequencyMhz()) { Serial.println("ERR range"); return; }
+    Serial.println("OK"); Serial.flush(); delay(2); Serial.printf("OK %u\n", play((volatile uint32_t *)a[0], buf, a[1], a[2], a[3]));
   } else Serial.println("ERR cmd");
 }
 void setup() {
-  Serial.setTxBufferSize(4096); Serial.setTxTimeoutMs(500); Serial.begin(115200);
+  buf = (uint32_t *)heap_caps_malloc(4 * MAXN, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  Serial.setRxBufferSize(4096);  Serial.setTxBufferSize(4096); Serial.setTxTimeoutMs(500); Serial.begin(115200);
   WiFi.persistent(false); WiFi.mode(WIFI_STA); esp_wifi_set_ps(WIFI_PS_NONE); esp_wifi_set_max_tx_power(8);
   wifi_promiscuous_filter_t f = {.filter_mask = WIFI_PROMIS_FILTER_MASK_ALL}; esp_wifi_set_promiscuous_filter(&f);
   esp_wifi_set_promiscuous_rx_cb(on_frame); esp_wifi_set_promiscuous(true); esp_wifi_set_channel(11, WIFI_SECOND_CHAN_NONE);
   wifi_csi_config_t c = {}; c.lltf_en = c.htltf_en = c.stbc_htltf2_en = true; esp_wifi_set_csi_config(&c); esp_wifi_set_csi_rx_cb(on_csi, NULL); esp_wifi_set_csi(true);
 }
 void loop() {
-  static char line[80]; static size_t n;
+  static char line[160]; static size_t n;
   while (Serial.available()) { char c = Serial.read(); if (c == '\n') { line[n] = 0; n = 0; run(line); } else if (c != '\r' && n < sizeof line - 1) line[n++] = c; }
 }

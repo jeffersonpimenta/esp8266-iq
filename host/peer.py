@@ -36,3 +36,33 @@ def send8266(m, count=100, gap_us=3000, length=100):
     old = m.s.timeout; m.s.timeout = 3 + count * gap_us * 1.5e-6
     try: return int(m.cmd("i", count, gap_us, length).split()[1])
     finally: m.s.timeout = old
+ELF3 = os.path.join(os.path.dirname(__file__), "../firmware-peer/.pio/build/peer/firmware.elf")
+class Peer3(Peer):
+    """register access and hidden functions of the ESP32-S3"""
+    sym = None
+    def rd(self, a, n=1): v = [int(x, 16) for x in self.cmd("r", hex(a), n).split()[1:]]; return v[0] if n == 1 else v
+    def wr(self, a, v): return int(self.cmd("w", hex(a), hex(v & 0xffffffff)).split()[1], 16)
+    def scan(self, a, n, reads=200): return [tuple(int(y, 16) for y in x.split(":")) for x in self.cmd("s", hex(a), n, reads).split()[1:]]
+    def call(self, f, *args):
+        if isinstance(f, str):
+            if self.sym is None:
+                import glob, subprocess
+                nm = glob.glob(os.path.expanduser("~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm.exe"))[0]; o = subprocess.run([nm, ELF3], capture_output=True, text=True, check=True).stdout
+                self.sym = {l.split()[2]: int(l.split()[0], 16) for l in o.splitlines() if len(l.split()) == 3}
+            f = self.sym[f]
+        return int(self.cmd("x", hex(f), *[hex(x & 0xffffffff) for x in args]).split()[1], 16)
+    def cap(self, a, n=8192):
+        """uint32 samples and the sample rate"""
+        self.s.reset_input_buffer(); self.s.write(f"c {a:#x} {n}\n".encode()); r = self.s.readline().split()
+        if r[:1] != [b"BIN"]: raise RuntimeError(r)
+        d = self.s.read(4 * n)
+        if len(d) != 4 * n: raise RuntimeError(("short read", len(d)))
+        return np.frombuffer(d, "<u4"), 1e6 * int(r[3]) * n / int(r[2])
+    def load(self, w):
+        w = np.asarray(w, "<u4"); self.cmd("l", len(w)); b = w.tobytes()
+        for i in range(0, len(b), 1024): self.s.write(b[i:i + 1024]); self.s.flush(); time.sleep(.001)       # one large write loses data
+        r = self.s.readline()
+        if not r.startswith(b"OK"): raise RuntimeError(r)
+        return len(w)
+    def start(self, a, n, reps, cyc): self.cmd("u", hex(a), n, reps, cyc)
+    def late(self): r = self.s.readline().split(); return int(r[1])
