@@ -43,14 +43,17 @@ class Peer3(Peer):
     def rd(self, a, n=1): v = [int(x, 16) for x in self.cmd("r", hex(a), n).split()[1:]]; return v[0] if n == 1 else v
     def wr(self, a, v): return int(self.cmd("w", hex(a), hex(v & 0xffffffff)).split()[1], 16)
     def scan(self, a, n, reads=200): return [tuple(int(y, 16) for y in x.split(":")) for x in self.cmd("s", hex(a), n, reads).split()[1:]]
-    def call(self, f, *args):
+    def call_sym(self, f):
+        """address of a symbol of the firmware"""
         if isinstance(f, str):
             if self.sym is None:
                 import glob, subprocess
                 nm = glob.glob(os.path.expanduser("~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm.exe"))[0]; o = subprocess.run([nm, ELF3], capture_output=True, text=True, check=True).stdout
                 self.sym = {l.split()[2]: int(l.split()[0], 16) for l in o.splitlines() if len(l.split()) == 3}
             f = self.sym[f]
-        return int(self.cmd("x", hex(f), *[hex(x & 0xffffffff) for x in args]).split()[1], 16)
+        return f
+    def call(self, f, *args):
+        f = self.call_sym(f); return int(self.cmd("x", hex(f), *[hex(x & 0xffffffff) for x in args]).split()[1], 16)
     def cap(self, a, n=8192):
         """uint32 samples and the sample rate"""
         self.s.reset_input_buffer(); self.s.write(f"c {a:#x} {n}\n".encode()); r = self.s.readline().split()

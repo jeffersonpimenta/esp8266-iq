@@ -12,6 +12,8 @@
 //   q N CYC      start the I/Q estimator and read two accumulators N times while it runs: "BIN words late cpu_mhz", then the words
 //   n CYC COUNT SHIFT   continuous narrowband I/Q, one sample every CYC cycles (300 to 91200), tuned by tone generator 1: "OK K", COUNT x int16 I, Q,
 //                then "END samples late lost clipped dead_cycles overflow". The first sample after each K misses dead_cycles
+//   e CYC K EXTRA THRESH MS   wait for a burst: runs of K pairs of accumulators, one pair every CYC cycles; "BIN words late us part" and the run with the start and
+//                EXTRA (0 to 3) more, or "OK none"
 //   l N          load words
 //   t COUNT GAP_US RATE LEN   send test frames, RATE is wifi_phy_rate_t; at low power
 #include <Arduino.h>
@@ -61,6 +63,31 @@ static uint32_t IRAM_ATTR __attribute__((noinline)) acc(volatile uint32_t *ctl, 
   *ctl = c; *ctl = c | 1; *ctl = c | 3; uint32_t next = cc() + 100;
   while (n--) { if ((int32_t)(cc() - next) > 0) late++; while ((int32_t)(cc() - next) < 0) {} p[0] = *r1; p[1] = *r2; p += 2; next += cyc; }
   portEXIT_CRITICAL(&mux); return late;
+}
+// Captures bursts: runs of the estimator of K samples, one after another, 4 of them kept. When the sum of |dI - mean of the run before| over 32 samples
+// passes THRESH, EXTRA more runs follow on the same time grid: the restart costs one sample and a part of the next, of which PART cycles are left.
+// Returns the number of the run with the start, or -1 after MS milliseconds.
+static int IRAM_ATTR __attribute__((noinline)) burst_wait(uint32_t cyc, uint32_t k, uint32_t extra, int32_t thresh, uint32_t ms, uint32_t *late, uint32_t *part) {
+  volatile uint32_t *ctl = (volatile uint32_t *)0x60006144, *ra = (volatile uint32_t *)0x60006148, *rb = (volatile uint32_t *)0x6000614c;
+  uint32_t c = (*ctl & 0xfffe0000) | 0x7fff << 2, t0 = millis(); int32_t dc = 0;
+  for (uint32_t run = 0;; run++) {
+    uint32_t l = 0, left = extra; bool on = false; int hit = run;
+    portENTER_CRITICAL(&mux); *ctl = c; *ctl = c | 1; *ctl = c | 3; uint32_t next = cc() + 60;
+    for (;; run++) {
+      uint32_t *p = buf + (run % 4) * 2 * k, *end = p + 2 * k, i = 0; int32_t e = 0, pa = 0;
+      while (p < end) {
+        if ((int32_t)(cc() - next) > 8) l++;
+        while ((int32_t)(cc() - next) < 0) {}
+        int32_t a = *ra; p[0] = a; p[1] = *rb; p += 2; next += cyc;
+        int32_t d = a - pa - dc; pa = a; e += d < 0 ? -d : d; if (!(++i & 31)) { on |= e > thresh; e = 0; }
+      }
+      if (!on || hit == 0 || !left) { if (!on || hit == 0) dc = pa / (int32_t)k; break; }
+      left--; *ctl = c; *ctl = c | 1; *ctl = c | 3; uint32_t t = cc(); do next += cyc; while ((int32_t)(next - t) < 20); *part = next - t;
+    }
+    portEXIT_CRITICAL(&mux);
+    if (on && hit > 0) { *late = l; return hit; }
+    if (millis() - t0 > ms) return -1;
+  }
 }
 // Continuous narrowband receiver: the estimator mixes with tone generator 1 and adds up; the sum is read every CYC cycles. A run ends after 410 us, so
 // it is restarted every K samples, which costs DEAD cycles. This core reads, the other one sends.
@@ -134,6 +161,12 @@ static void run(char *s) {
     if (!a[0] || a[0] > MAXN / 2 || a[1] < 40) { Serial.println("ERR range"); return; }
     uint32_t l = acc((volatile uint32_t *)0x60006144, (volatile uint32_t *)0x60006148, (volatile uint32_t *)0x6000614c, buf, a[0], a[1]);
     Serial.printf("BIN %u %u %u\n", 2 * a[0], l, getCpuFrequencyMhz()); out((uint8_t *)buf, 8 * a[0]);
+  } else if (!strcmp(cmd, "e")) {
+    if (a[0] < 60 || !a[1] || a[1] > 2048 || a[0] * a[1] > 97000 || a[2] > 3 || a[4] > 4000) { Serial.println("ERR range"); return; }
+    uint32_t late = 0, part = 0; int h = burst_wait(a[0], a[1], a[2], a[3], a[4], &late, &part);
+    if (h < 0) { Serial.println("OK none"); return; }
+    Serial.printf("BIN %u %u %u %u\n", 2 * a[1] * (a[2] + 1), late, micros(), part);
+    for (uint32_t r = 0; r <= a[2]; r++) out((uint8_t *)(buf + ((h + r) % 4) * 2 * a[1]), 8 * a[1]);
   } else if (!strcmp(cmd, "n")) {
     if (a[0] < 300 || a[0] > 91200 || !a[1] || a[2] > 24 || (uint64_t)a[0] * a[1] > 600ull * 240000000) { Serial.println("ERR range"); return; }
     st.head = st.tail = 0; st.count = a[1]; st.stop = st.done = false; Serial.printf("OK %u\n", 91200 / a[0]); Serial.flush();
